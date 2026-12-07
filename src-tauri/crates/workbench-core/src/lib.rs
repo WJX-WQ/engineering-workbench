@@ -294,6 +294,19 @@ impl Core {
         }
     }
     fn all(&self, sql: &str, params: &[SqlValue]) -> Result<Vec<Value>> {
+        let mut result = Vec::new();
+        self.for_each_row(sql, params, |row| {
+            result.push(row);
+            Ok(())
+        })?;
+        Ok(result)
+    }
+    fn for_each_row(
+        &self,
+        sql: &str,
+        params: &[SqlValue],
+        mut visit: impl FnMut(Value) -> Result<()>,
+    ) -> Result<()> {
         let mut statement = self.db.prepare(sql)?;
         let names = statement
             .column_names()
@@ -301,7 +314,6 @@ impl Core {
             .map(str::to_owned)
             .collect::<Vec<_>>();
         let mut cursor = statement.query(params_from_iter(params.iter()))?;
-        let mut result = Vec::new();
         while let Some(row) = cursor.next()? {
             let mut object = Object::new();
             for (index, name) in names.iter().enumerate() {
@@ -322,9 +334,9 @@ impl Core {
                 };
                 object.insert(name.clone(), value);
             }
-            result.push(Value::Object(object));
+            visit(Value::Object(object))?;
         }
-        Ok(result)
+        Ok(())
     }
     fn one(&self, sql: &str, params: &[SqlValue]) -> Result<Option<Value>> {
         Ok(self.all(sql, params)?.into_iter().next())

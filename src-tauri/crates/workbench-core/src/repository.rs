@@ -6,6 +6,7 @@ use crate::{
 };
 use rusqlite::types::Value as SqlValue;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 
 pub(crate) const TRANSACTION_SELECT:&str="SELECT t.*, p.name AS project_name, c.name AS contract_name, s.name AS supplier_name, cp.name AS payment_name FROM transactions t JOIN projects p ON p.id=t.project_id LEFT JOIN contracts c ON c.id=t.contract_id LEFT JOIN suppliers s ON s.id=COALESCE(t.supplier_id,c.supplier_id) LEFT JOIN contract_payments cp ON cp.id=t.payment_id";
 pub(crate) const CONTRACT_SELECT:&str="SELECT c.*, p.name AS project_name, s.name AS supplier_name FROM contracts c JOIN projects p ON p.id=c.project_id LEFT JOIN suppliers s ON s.id=c.supplier_id";
@@ -405,11 +406,42 @@ impl Core {
             &format!("SELECT s.* FROM suppliers s{clause} ORDER BY s.is_favorite DESC,s.id DESC"),
             &params,
         )?;
+        if items.is_empty() {
+            return Ok(json!({"total":0,"items":items}));
+        }
+        // Filter before decoding amounts: corrupt data for an unselected supplier
+        // must not prevent a narrower search. Stream rows and accumulate in i128
+        // rather than keeping the ledger in memory or risking SQLite SUM overflow.
+        let selected = format!("WITH selected_suppliers AS (SELECT s.id FROM suppliers s{clause})");
+        let mut amounts = HashMap::<i64, (i128, i128)>::with_capacity(items.len());
+        self.for_each_row(
+            &format!("{selected} SELECT c.supplier_id,c.amount FROM contracts c WHERE c.type='procurement' AND c.supplier_id IN (SELECT id FROM selected_suppliers)"),
+            &params,
+            |row| {
+                amounts.entry(number(&row, "supplier_id")).or_default().0 +=
+                    stored_amount(&row["amount"])?;
+                Ok(())
+            },
+        )?;
+        self.for_each_row(
+            &format!("{selected} SELECT COALESCE(t.supplier_id,c.supplier_id) AS supplier_id,t.type,t.amount FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id WHERE COALESCE(t.supplier_id,c.supplier_id) IN (SELECT id FROM selected_suppliers)"),
+            &params,
+            |row| {
+                let amount = stored_amount(&row["amount"])?;
+                amounts.entry(number(&row, "supplier_id")).or_default().1 +=
+                    if row["type"] == "expense" { amount } else { -amount };
+                Ok(())
+            },
+        )?;
         for item in &mut items {
-            let amounts = self.supplier_amounts(number(item, "id"))?;
+            let (purchase, paid) = amounts
+                .get(&number(item, "id"))
+                .copied()
+                .unwrap_or_default();
+            let totals = json!({"purchase_total":safe_amount(purchase)?,"paid_total":safe_amount(paid)?,"payable_balance":safe_amount(purchase-paid)?});
             item.as_object_mut()
                 .unwrap()
-                .extend(amounts.as_object().unwrap().clone());
+                .extend(totals.as_object().unwrap().clone());
         }
         Ok(json!({"total":items.len(),"items":items}))
     }

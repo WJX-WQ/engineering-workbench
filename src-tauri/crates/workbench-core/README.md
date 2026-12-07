@@ -13,7 +13,7 @@ let list = core.request("GET", "/transactions?page=1&page_size=50", None)?;
 # Ok::<(), workbench_core::CoreError>(())
 ```
 
-- `Core::open(db_path, upload_dir, today_override)`：启用外键、WAL 与 5 秒 busy timeout；schema 0/1 迁移至 2。读取到未来 schema 时，在任何 schema/PRAGMA 写入前返回 409。
+- `Core::open(db_path, upload_dir, today_override)`：启用外键、WAL 与 5 秒 busy timeout；旧 schema 0/1/2 迁移至 3。读取到未来 schema 时，在任何 schema/PRAGMA 写入前返回 409。
 - `Core::request(method, path, body)`：仅接受 GET/POST/PUT/DELETE；路径不含 `/api`；删除成功返回 JSON null。
 - `Core::connection()`：供桌面备份、测试与只读诊断使用。调用方负责避免绕过业务约束。
 - `Core::upload_dir()`、`save_upload()`、`check_upload_reference()`：供附件传输层共享文件校验。文件传输和桌面原始请求体由适配层负责。
@@ -43,3 +43,5 @@ node --import tsx src-tauri/crates/workbench-core/tests/generate-validation-fixt
 ```
 
 Rust 测试只创建内存数据库和临时目录；固定校验样例由现有 Node/Zod 校验器生成，不读取业务数据库。
+
+材料商汇总使用批量逐行读取，保持整数精度和筛选语义。[大账本基准](<tests/supplier_aggregation.rs>) 默认忽略，需显式以 release 模式执行；同机前后数据、完整响应比较及复现方法见 [查询优化记录](<../../../docs/RUST-SUPPLIER-OPTIMIZATION.md>)。

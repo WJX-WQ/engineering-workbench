@@ -8,6 +8,10 @@
 
 当前公开版本为 [Rust 2.0.0-beta.6](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.6>)，提供 Windows x64 安装版、便携 ZIP 和 SHA-256 校验文件。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。以下 beta.1 与 Electron 内容为历史验收记录；当前版本说明见 [beta.6 发布说明](<docs/releases/2.0.0-beta.6.md>)。
 
+## 当前源码查询优化（2026-12-07，尚未发布）
+
+材料商余额汇总已改为批量逐行读取，400 家材料商的列表读取由 801 次降为 3 次。同机隔离大账本中，完整列表中位数由 4,837.09 ms 降至 54.94 ms，首页由 4,989.43 ms 降至 118.21 ms；完整响应一致。测试范围、复现方法及限制见 [Rust 材料商汇总优化记录](<docs/RUST-SUPPLIER-OPTIMIZATION.md>)。这些结果针对核心查询，不代表桌面启动或渲染耗时。
+
 ## Rust Beta 历史验收记录（2026-12-05，beta.1）
 
 Rust/Tauri `2.0.0-beta.1` 已完成本机隔离验收并生成安装包与便携 ZIP。采用 Tauri 2 + Rust + 现有 React/Tailwind 界面，业务由独立 [workbench-core](<src-tauri/crates/workbench-core/README.md>) 执行，桌面层通过受控 IPC 和专用数据库线程访问 bundled SQLite。打包后的应用不携带 Node、Electron、Express 或 better-sqlite3 运行时；开发构建与新旧兼容测试仍使用 Node/pnpm。Windows 10/11 x64 成品需要 Microsoft Edge WebView2 Runtime：安装版配置为缺少时下载官方运行时，ZIP 需要电脑已安装运行时。
