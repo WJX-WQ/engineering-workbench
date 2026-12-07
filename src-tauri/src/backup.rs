@@ -145,6 +145,8 @@ fn empty_ledger(core: &Core, paths: &Paths) -> Result<()> {
         "projects",
         "suppliers",
         "transactions",
+        "transaction_trash",
+        "transaction_trash_events",
         "contracts",
         "contract_payments",
         "material_prices",

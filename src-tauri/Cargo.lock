@@ -947,7 +947,7 @@ checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
 name = "engineering-workbench-desktop"
-version = "2.0.0-beta.7"
+version = "2.0.0-beta.8"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -5133,6 +5133,7 @@ dependencies = [
  "rusqlite",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "tempfile",
  "uuid",
 ]

@@ -1,0 +1,31 @@
+.transaction-trash-scope {
+  padding: 12px 18px;
+  color: var(--muted);
+  font-size: 12px;
+  border-bottom: 1px solid var(--border);
+  line-height: 1.7;
+}
+.transaction-trash-table table { min-width: 850px; }
+.transaction-trash-table td { vertical-align: middle; }
+.transaction-trash-table strong { font-weight: 500; }
+.transaction-trash-table time { white-space: nowrap; font-size: 12px; }
+.transaction-trash-subline { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; }
+.transaction-trash-amount { font-variant-numeric: tabular-nums; font-weight: 600; }
+.transaction-trash-confirm { max-width: 68ch; line-height: 1.8; margin-bottom: 18px; }
+.transaction-trash-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--border);
+}
+.transaction-trash-fields > div { min-width: 0; padding: 11px 0; border-bottom: 1px solid var(--border); }
+.transaction-trash-fields > div:nth-child(2n + 1) { padding-right: 18px; }
+.transaction-trash-fields dt { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+.transaction-trash-fields dd { margin: 0; overflow-wrap: anywhere; }
+.transaction-trash-fields .transaction-trash-wide { grid-column: 1 / -1; padding-right: 0; }
+.transaction-trash-note { white-space: pre-wrap; max-height: 180px; overflow: auto; }
+.transaction-trash-rule { margin-top: 14px; color: var(--muted); max-width: 72ch; font-size: 12px; line-height: 1.8; }
+@media (max-width: 560px) {
+  .transaction-trash-fields { grid-template-columns: minmax(0, 1fr); }
+  .transaction-trash-fields > div:nth-child(2n + 1) { padding-right: 0; }
+}

@@ -373,7 +373,7 @@ fn version_one_and_two_upgrade_additively_and_preserve_existing_financial_rows()
                 .connection()
                 .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 .unwrap(),
-            3
+            SUPPORTED_SCHEMA_VERSION
         );
         assert_eq!(
             call(&mut upgraded, "GET", "/transactions", None)["summary"]["expense"],
@@ -395,17 +395,17 @@ fn version_one_and_two_upgrade_additively_and_preserve_existing_financial_rows()
 }
 
 #[test]
-fn version_four_is_rejected_before_wal_schema_or_upload_directory_mutations() {
+fn future_version_is_rejected_before_wal_schema_or_upload_directory_mutations() {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join("future.sqlite");
     let uploads = root.path().join("must-not-be-created");
     let connection = Connection::open(&path).unwrap();
-    connection.execute_batch("PRAGMA journal_mode=DELETE; CREATE TABLE future_data(value TEXT); INSERT INTO future_data VALUES('preserve'); PRAGMA user_version=4;").unwrap();
+    connection.execute_batch(&format!("PRAGMA journal_mode=DELETE; CREATE TABLE future_data(value TEXT); INSERT INTO future_data VALUES('preserve'); PRAGMA user_version={};", SUPPORTED_SCHEMA_VERSION + 1)).unwrap();
     drop(connection);
     let original = std::fs::read(&path).unwrap();
     let error = Core::open(&path, &uploads, None).err().unwrap();
     assert_eq!(error.status, 409);
-    assert!(error.error.contains("schema 3"));
+    assert!(error.error.contains(&format!("schema {SUPPORTED_SCHEMA_VERSION}")));
     assert_eq!(std::fs::read(&path).unwrap(), original);
     assert!(!uploads.exists());
     assert!(!root.path().join("future.sqlite-wal").exists());

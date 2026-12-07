@@ -5,6 +5,8 @@ mod material_prices;
 mod memos;
 mod project_analysis;
 mod repository;
+mod supplier_statement;
+mod transaction_trash;
 mod uploads;
 mod validation;
 pub use error::CoreError;
@@ -22,7 +24,7 @@ use std::{
 pub use uploads::{is_generated_file_name, MAX_UPLOAD_BYTES};
 use validation::{Object, Query, MAX_SAFE};
 type Result<T> = std::result::Result<T, CoreError>;
-pub const SUPPORTED_SCHEMA_VERSION: i64 = 3;
+pub const SUPPORTED_SCHEMA_VERSION: i64 = 4;
 
 pub struct Core {
     db: Connection,
@@ -58,6 +60,7 @@ impl Core {
         }
         db.busy_timeout(Duration::from_millis(5000))?;
         db.execute_batch(include_str!("schema.sql"))?;
+        db.execute_batch(include_str!("transaction_trash.sql"))?;
         if version < SUPPORTED_SCHEMA_VERSION {
             db.pragma_update(None, "user_version", SUPPORTED_SCHEMA_VERSION)?;
         }
@@ -115,6 +118,11 @@ impl Core {
             ("GET", ["projects", _, "ledger"]) => ("ledger", None),
             ("GET", ["projects", _, "analysis"]) => ("empty", None),
             ("GET", ["transactions"]) => ("transactions", None),
+            ("GET", ["transaction-trash"]) => ("transaction_trash", None),
+            ("GET", ["transaction-trash", _]) | ("POST", ["transaction-trash", _, "restore"]) => {
+                ("empty", None)
+            }
+            ("GET", ["suppliers", _, "statement"]) => ("supplier_statement", None),
             ("GET", ["contracts"]) => ("contracts", None),
             ("GET", ["suppliers"]) => ("suppliers", None),
             ("GET", ["material-prices"]) => ("material_prices", None),
@@ -231,6 +239,10 @@ impl Core {
                 Ok(ledger)
             }
             ("GET", ["projects", _, "analysis"]) => self.project_analysis(id()?),
+            ("GET", ["suppliers", _, "statement"]) => self.supplier_statement(id()?, query),
+            ("GET", ["transaction-trash"]) => self.transaction_trash(query),
+            ("GET", ["transaction-trash", _]) => self.trashed_transaction(id()?),
+            ("POST", ["transaction-trash", _, "restore"]) => self.restore_transaction(id()?),
             ("GET", ["transactions"]) => self.transactions(query),
             ("GET", ["transactions", _]) => self.transaction(id()?),
             ("POST", ["transactions"]) => self.create_transaction(input()),

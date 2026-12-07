@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { BadgeInfo, Database, DatabaseBackup, FolderOpen, HardDriveDownload, Keyboard, Monitor, RefreshCw } from 'lucide-react';
 import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel } from '../../components/ui';
 import type { DesktopInfo } from '../../types/desktop';
+import { AutomaticBackupPanel } from './AutomaticBackupPanel';
 import { RemoteBackupPanel } from './RemoteBackupPanel';
 
 const isDesktop = () => Boolean(window.desktop?.isDesktop);
@@ -97,6 +98,7 @@ export function DataBackupPage() {
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>
       </Panel>
+      <AutomaticBackupPanel/>
       <RemoteBackupPanel/>
       <Panel title="快捷键" icon={Keyboard}>
         <div className="settings-shortcuts">

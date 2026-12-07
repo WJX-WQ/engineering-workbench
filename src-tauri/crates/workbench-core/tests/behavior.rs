@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 use tempfile::TempDir;
-use workbench_core::{Core, CoreError, MAX_UPLOAD_BYTES};
+use workbench_core::{Core, CoreError, MAX_UPLOAD_BYTES, SUPPORTED_SCHEMA_VERSION};
 const TODAY: &str = "2026-12-02";
 fn setup() -> (TempDir, Core) {
     let directory = tempfile::tempdir().unwrap();
@@ -529,7 +529,7 @@ fn migration_preserves_financial_rows_and_future_schema_is_rejected_without_muta
             core.connection()
                 .query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
                 .unwrap(),
-            3
+            SUPPORTED_SCHEMA_VERSION
         );
         assert_eq!(
             call(&mut core, "GET", "/transactions", Value::Null)["summary"]["expense"],
@@ -540,7 +540,7 @@ fn migration_preserves_financial_rows_and_future_schema_is_rejected_without_muta
             0
         );
         core.connection()
-            .execute_batch("PRAGMA user_version=7;")
+            .execute_batch(&format!("PRAGMA user_version={};", SUPPORTED_SCHEMA_VERSION + 1))
             .unwrap();
     }
     let bytes_before = std::fs::read(&path).unwrap();
@@ -551,7 +551,7 @@ fn migration_preserves_financial_rows_and_future_schema_is_rejected_without_muta
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
             .unwrap(),
-        7
+        SUPPORTED_SCHEMA_VERSION + 1
     );
 }
 #[test]

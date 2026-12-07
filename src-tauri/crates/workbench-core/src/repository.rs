@@ -92,7 +92,11 @@ impl Core {
         self.one(&format!("{TRANSACTION_SELECT} WHERE t.id=?"), &[id.into()])?
             .ok_or_else(|| CoreError::new(404, "流水不存在"))
     }
-    fn normalize_transaction(&self, mut input: Object, excluding: Option<i64>) -> Result<Object> {
+    pub(crate) fn normalize_transaction(
+        &self,
+        mut input: Object,
+        excluding: Option<i64>,
+    ) -> Result<Object> {
         self.require("projects", object_number(&input, "project_id"), true)?;
         if let Some(payment_id) = object_id(&input, "payment_id") {
             let payment = self.require("contract_payments", payment_id, true)?;
@@ -161,12 +165,7 @@ impl Core {
         self.transaction(id)
     }
     pub(crate) fn delete_transaction(&self, id: i64) -> Result<()> {
-        let previous = self.require("transactions", id, false)?;
-        self.remove("transactions", id)?;
-        if let Some(payment) = optional_id(&previous, "payment_id") {
-            self.sync_payment(payment)?;
-        }
-        Ok(())
+        self.trash_transaction(id)
     }
     fn payment(&self, id: i64, day: Option<&str>) -> Result<Value> {
         let mut row = self.require("contract_payments", id, false)?;
@@ -201,7 +200,7 @@ impl Core {
         row["status"] = json!(status);
         Ok(row)
     }
-    fn sync_payment(&self, id: i64) -> Result<()> {
+    pub(crate) fn sync_payment(&self, id: i64) -> Result<()> {
         let payment = self.payment(id, None)?;
         self.execute(
             "UPDATE contract_payments SET status=?,actual_date=? WHERE id=?",

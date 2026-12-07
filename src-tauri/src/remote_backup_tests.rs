@@ -12,6 +12,7 @@ use std::{
     thread,
     time::Instant,
 };
+use workbench_core::SUPPORTED_SCHEMA_VERSION;
 
 fn dav(endpoint: &str) -> RemoteBackupSettings {
     let mut settings = RemoteBackupSettings::default();
@@ -565,7 +566,7 @@ fn remote_zip_restores_through_existing_import_with_wal_manifest_and_attachments
     let manifest: Value =
         serde_json::from_slice(&fs::read(extract.join("backup-manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["attachments"], 1);
-    assert_eq!(manifest["schemaVersion"], 3);
+    assert_eq!(manifest["schemaVersion"], SUPPORTED_SCHEMA_VERSION);
     let manifest_text = serde_json::to_string(&manifest).unwrap();
     assert!(manifest_text.contains(
         &hash_file(&extract.join("workbench.sqlite"))
@@ -608,13 +609,13 @@ fn remote_zip_restores_through_existing_import_with_wal_manifest_and_attachments
     );
 }
 #[test]
-fn remote_snapshot_rejects_schema_four_before_creating_an_archive() {
+fn remote_snapshot_rejects_future_schema_before_creating_an_archive() {
     let root = TempDir::new().unwrap();
     let (paths, core) = ledger(root.path(), "future-source");
     core.as_ref()
         .unwrap()
         .connection()
-        .pragma_update(None, "user_version", 4)
+        .pragma_update(None, "user_version", SUPPORTED_SCHEMA_VERSION + 1)
         .unwrap();
     assert_eq!(
         preflight_size(core.as_ref().unwrap(), &paths)

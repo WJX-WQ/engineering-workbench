@@ -1,0 +1,91 @@
+{
+  "format": "engineering-workbench-release-verification",
+  "version": "2.0.0-beta.8",
+  "verifiedDate": "2026-12-08",
+  "timeZone": "Asia/Shanghai",
+  "architecture": "x64",
+  "databaseSchema": 4,
+  "isolation": "All runtime tests used newly created isolated ledgers; no real business data is published.",
+  "rustWorkspace": {
+    "passed": 119,
+    "failed": 0,
+    "ignoredByDefault": 2,
+    "xlsxFixtureGeneratorSeparatelyPassed": true,
+    "performanceBenchmarkRun": false
+  },
+  "frontendTypecheck": "passed",
+  "viteProductionBuild": "passed",
+  "rustReleaseBuild": "passed",
+  "nsisBuild": "passed",
+  "apiParity": {
+    "status": "passed",
+    "runId": "run-7XGFtQ",
+    "originalEvidenceSha256": "1A2205C637EFF9AEF7FF7267C9EB1AEE718620E45F4F366941F519E235E0F6BD",
+    "passed": 119,
+    "failed": 0
+  },
+  "businessDesktop": {
+    "status": "passed",
+    "runId": "run-OThE0g",
+    "originalEvidenceSha256": "B8360C983009BC633F21F0EA46CC28622730ABD7127BB688EDBC5CA4714CFD3E",
+    "passed": 16,
+    "failed": 0
+  },
+  "existingDesktop": {
+    "status": "passed",
+    "runId": "run-w3BHXR",
+    "originalEvidenceSha256": "3158782B6E6C52B109DF0855AA27A366F548608FF280B6C754D9CC42F4B11408",
+    "passed": 23,
+    "failed": 0
+  },
+  "nativeBackupDialogs": {
+    "status": "passed",
+    "runId": "run-uvgjQs",
+    "originalEvidenceSha256": "3278C15B428902C4D4670B990B13424BB8DA16C3E8F37671944F4BA6451C3717",
+    "passed": 10,
+    "failed": 0
+  },
+  "portableChineseDirectoryMove": {
+    "status": "passed",
+    "runId": "run-aY2pal",
+    "originalEvidenceSha256": "00673285099E29FF423E29429591AA648895D446E5CDAD5AF9DBB2C0F34C3C2E"
+  },
+  "packageIntegrity": {
+    "status": "passed",
+    "runId": "business-features",
+    "originalEvidenceSha256": "DB9AE24BF7D576AD5EF423702BA0E62771500185E56A209D4088169C3E33F5DC"
+  },
+  "xlsx": {
+    "fixtureGroupsPassed": 5,
+    "actualUiExport": {
+      "status": "passed",
+      "runId": "run-OThE0g",
+      "originalEvidenceSha256": "57411D97DD84E1D34BBA27221BDB98BC061F8DEBDE651672BB2A38A4DA1012BC"
+    },
+    "actualUiDetailRows": 3,
+    "openpyxl": "3.1.5"
+  },
+  "testedDesktopExecutable": {
+    "bytes": 17097216,
+    "sha256": "4FA7A8D4BA9788ECBB9769F0BBF6B1930E2B0250BA5A87AE1112D612F20D4BC8"
+  },
+  "artifacts": [
+    {
+      "file": "engineering-workbench-rust-2.0.0-beta.8-windows-x64-setup.exe",
+      "bytes": 4493078,
+      "sha256": "A1C9CFF577A2B873D6370E6217A443C6587153AE050E0AC47F9FEB0C80499B87"
+    },
+    {
+      "file": "engineering-workbench-rust-2.0.0-beta.8-windows-x64-portable.zip",
+      "bytes": 5960854,
+      "sha256": "A3F71F749C6EF17F788B22258931CAF0D80CD280E43A3A664995C66E5DE1A600"
+    }
+  ],
+  "limitations": [
+    "Installation, upgrade and uninstall wizards were not run for beta.8.",
+    "Screenshots retained locally; no manual visual review completed.",
+    "Native pointer dragging not automated.",
+    "No new large-ledger performance benchmark was run.",
+    "Raw local evidence is retained locally; only status metadata and its SHA-256 are included here."
+  ]
+}

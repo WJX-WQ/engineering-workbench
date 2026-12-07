@@ -6,7 +6,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use tempfile::TempDir;
-use workbench_core::Core;
+use workbench_core::{Core, SUPPORTED_SCHEMA_VERSION};
 
 fn ledger(root: &Path, name: &str) -> (Paths, Option<Core>) {
     let data = root.join(name);
@@ -109,7 +109,7 @@ fn backup_captures_committed_wal_and_unicode_attachments() {
     let manifest: serde_json::Value =
         serde_json::from_slice(&fs::read(source.join("backup-manifest.json")).unwrap()).unwrap();
     assert_eq!(manifest["attachments"], 1);
-    assert_eq!(manifest["schemaVersion"], 3);
+    assert_eq!(manifest["schemaVersion"], SUPPORTED_SCHEMA_VERSION);
     let source_hash = fs::read(source.join("workbench.sqlite")).unwrap();
     let (target, mut imported) = ledger(root.path(), "导入目标");
     backup::import_backup(&mut imported, &target, &source).unwrap();
@@ -191,7 +191,9 @@ fn future_schema_and_live_wal_sources_are_rejected_without_mutating_either_ledge
     let root = TempDir::new().unwrap();
     let source = legacy(root.path());
     let connection = Connection::open(source.join("workbench.sqlite")).unwrap();
-    connection.pragma_update(None, "user_version", 4).unwrap();
+    connection
+        .pragma_update(None, "user_version", SUPPORTED_SCHEMA_VERSION + 1)
+        .unwrap();
     drop(connection);
     let before = fs::read(source.join("workbench.sqlite")).unwrap();
     let (target, mut imported) = ledger(root.path(), "目标");
@@ -280,6 +282,59 @@ fn memo_only_target_is_not_an_empty_ledger_and_cannot_be_overwritten() {
 }
 
 #[test]
+fn trash_only_target_is_not_an_empty_ledger_and_its_archive_is_preserved() {
+    let root = TempDir::new().unwrap();
+    let source = legacy(root.path());
+    let (target, mut imported) = ledger(root.path(), "仅回收站的目标");
+    let snapshot = json!({"id":77,"date":"2026-12-05","type":"expense","amount":12345,"category":"其他","project_id":9,"note":"项目已删除，档案不能覆盖"}).to_string();
+    let references = json!({"project":{"id":9,"created_at":"2026-12-01T00:00:00Z"},"contract":null,"supplier":null,"payment":null,"voucher":null,"effective_supplier_id":null}).to_string();
+    let database = imported.as_ref().unwrap().connection();
+    database.execute(
+        "INSERT INTO transaction_trash(id,transaction_id,snapshot_json,references_json,deleted_at) VALUES (1,77,?1,?2,'2026-12-05T12:00:00.000Z')",
+        rusqlite::params![snapshot, references],
+    ).unwrap();
+    database.execute(
+        "INSERT INTO transaction_trash_events(id,trash_id,transaction_id,event,occurred_at) VALUES (1,1,77,'deleted','2026-12-05T12:00:00.000Z')",
+        [],
+    ).unwrap();
+    for table in [
+        "projects",
+        "suppliers",
+        "transactions",
+        "contracts",
+        "contract_payments",
+        "material_prices",
+        "memos",
+    ] {
+        assert_eq!(
+            database
+                .query_row(&format!("SELECT COUNT(*) FROM {table}"), [], |row| row
+                    .get::<_, i64>(0),)
+                .unwrap(),
+            0,
+            "fixture must contain no active data in {table}"
+        );
+    }
+    assert!(fs::read_dir(&target.uploads).unwrap().next().is_none());
+    let archive_state = |core: &Option<Core>| {
+        [
+            "SELECT json_group_array(json_object('id',id,'transaction_id',transaction_id,'snapshot_json',snapshot_json,'references_json',references_json,'deleted_at',deleted_at,'restored_at',restored_at,'restored_transaction_id',restored_transaction_id)) FROM (SELECT * FROM transaction_trash ORDER BY id)",
+            "SELECT json_group_array(json_object('id',id,'trash_id',trash_id,'transaction_id',transaction_id,'event',event,'occurred_at',occurred_at)) FROM (SELECT * FROM transaction_trash_events ORDER BY id)",
+        ].map(|sql| core.as_ref().unwrap().connection().query_row(sql, [], |row| row.get::<_, String>(0)).unwrap())
+    };
+    let before = archive_state(&imported);
+    let error = backup::import_backup(&mut imported, &target, &source).unwrap_err();
+    assert_eq!(error.status, 409);
+    assert!(error.error.contains("空账本"));
+    assert_eq!(archive_state(&imported), before);
+    assert_eq!(count(&imported), 0);
+    assert!(!fs::read_dir(root.path()).unwrap().any(|entry| {
+        let name = entry.unwrap().file_name().to_string_lossy().into_owned();
+        name.starts_with(".rust-import-") || name.starts_with(".empty-before-import-")
+    }));
+}
+
+#[test]
 fn version_one_and_two_snapshots_import_additively_without_modifying_sources() {
     for version in [1, 2] {
         let root = TempDir::new().unwrap();
@@ -304,7 +359,7 @@ fn version_one_and_two_snapshots_import_additively_without_modifying_sources() {
                 .connection()
                 .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 .unwrap(),
-            3
+            SUPPORTED_SCHEMA_VERSION
         );
         let opened = imported.as_mut().unwrap();
         assert_eq!(
@@ -334,13 +389,15 @@ fn future_schema_backup_is_rejected_before_writing_a_snapshot() {
     core.as_ref()
         .unwrap()
         .connection()
-        .pragma_update(None, "user_version", 4)
+        .pragma_update(None, "user_version", SUPPORTED_SCHEMA_VERSION + 1)
         .unwrap();
     let destination = root.path().join("destination");
     fs::create_dir(&destination).unwrap();
     let error = backup::create_backup(core.as_ref().unwrap(), &paths, &destination).unwrap_err();
     assert_eq!(error.status, 409);
-    assert!(error.error.contains("schema 3"));
+    assert!(error
+        .error
+        .contains(&format!("schema {SUPPORTED_SCHEMA_VERSION}")));
     assert!(fs::read_dir(&destination).unwrap().next().is_none());
 }
 

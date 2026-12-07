@@ -1,11 +1,14 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod attachments;
+mod automatic_backup;
 mod backup;
+mod backup_scheduler;
 #[cfg(test)]
 mod backup_tests;
 mod migration;
 mod paths;
 mod remote_backup;
+mod statement_export;
 mod worker;
 
 use paths::{DesktopError, Paths, Result};
@@ -20,7 +23,9 @@ use worker::{Job, Worker};
 
 struct AppState {
     paths: Paths,
-    worker: Worker,
+    worker: std::sync::Arc<Worker>,
+    automatic_backups: automatic_backup::AutomaticBackups,
+    backup_scheduler: backup_scheduler::AutomaticBackupScheduler,
     remote_backups: remote_backup::RemoteBackups,
 }
 fn trusted(window: &WebviewWindow) -> Result<()> {
@@ -53,6 +58,26 @@ async fn api_request(
     // Native callers use paths without /api; tolerate the HTTP spelling too.
     // These routes must never enter the database worker with a network request.
     let remote_path = path.strip_prefix("/api").unwrap_or(&path);
+    if remote_path == "/automatic-backup" || remote_path.starts_with("/automatic-backup/") {
+        let automatic = state.automatic_backups.clone();
+        let method = method.to_ascii_uppercase();
+        let task = match (method.as_str(), remote_path) {
+            ("GET", "/automatic-backup") => {
+                tauri::async_runtime::spawn_blocking(move || automatic.state())
+            }
+            ("PUT", "/automatic-backup/config") => {
+                let body = body.unwrap_or(Value::Null);
+                tauri::async_runtime::spawn_blocking(move || automatic.save(body))
+            }
+            (_, "/automatic-backup" | "/automatic-backup/config") => {
+                return Err(DesktopError::new(405, "不支持该自动备份请求方式"))
+            }
+            _ => return Err(DesktopError::new(404, "自动备份接口不存在")),
+        };
+        return task
+            .await
+            .map_err(|_| DesktopError::new(500, "自动备份操作未完成"))?;
+    }
     if remote_path == "/remote-backup" || remote_path.starts_with("/remote-backup/") {
         let remote = state.remote_backups.clone();
         let method = method.to_ascii_uppercase();
@@ -201,6 +226,69 @@ async fn create_backup(
         .await
 }
 #[tauri::command]
+async fn export_supplier_statement(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    app: tauri::AppHandle,
+    supplier_id: i64,
+    start_date: String,
+    end_date: String,
+    project_id: Option<i64>,
+) -> Result<Value> {
+    trusted(&window)?;
+    let mut path = format!(
+        "/suppliers/{supplier_id}/statement?start_date={}&end_date={}",
+        percent_encoding::utf8_percent_encode(&start_date, percent_encoding::NON_ALPHANUMERIC),
+        percent_encoding::utf8_percent_encode(&end_date, percent_encoding::NON_ALPHANUMERIC)
+    );
+    if let Some(id) = project_id {
+        path.push_str(&format!("&project_id={id}"));
+    }
+    let statement = state
+        .worker
+        .call(|reply| Job::Api {
+            method: "GET".into(),
+            path,
+            body: None,
+            reply,
+        })
+        .await?;
+    // Use only validated dates returned by the core in the suggested file name.
+    let filename = format!(
+        "材料商对账单-{}-{}-{}.xlsx",
+        supplier_id,
+        statement["filters"]["start_date"].as_str().unwrap_or(""),
+        statement["filters"]["end_date"].as_str().unwrap_or("")
+    );
+    let selected = app
+        .dialog()
+        .file()
+        .set_title("导出材料商对账单")
+        .add_filter("Excel 工作簿", &["xlsx"])
+        .set_file_name(filename)
+        .blocking_save_file();
+    let Some(selected) = selected else {
+        return Ok(json!({"cancelled":true}));
+    };
+    let destination = selected.into_path().map_err(native_error)?;
+    if !destination
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("xlsx"))
+    {
+        return Err(DesktopError::new(400, "请使用 .xlsx 扩展名保存对账单"));
+    }
+    tauri::async_runtime::spawn_blocking(move || -> Result<Value> {
+        use std::io::Write;
+        let bytes = statement_export::workbook(&statement)?;
+        let parent = destination.parent().ok_or_else(|| DesktopError::new(400, "导出目录无效"))?;
+        let mut temporary = tempfile::NamedTempFile::new_in(parent).map_err(native_error)?;
+        temporary.write_all(&bytes).map_err(native_error)?;
+        temporary.as_file_mut().sync_all().map_err(native_error)?;
+        temporary.persist(&destination).map_err(native_error)?;
+        Ok(json!({"cancelled":false,"path":destination.to_string_lossy(),"rowCount":statement["rows"].as_array().map_or(0, Vec::len)}))
+    }).await.map_err(|_| DesktopError::new(500, "对账单导出未完成"))?
+}
+#[tauri::command]
 async fn import_backup(
     window: WebviewWindow,
     state: State<'_, AppState>,
@@ -331,6 +419,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             open_data_directory,
             open_attachment,
             create_backup,
+            export_supplier_statement,
             import_backup,
             window_minimize,
             window_toggle_maximize,
@@ -341,11 +430,14 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             paths
                 .initialize()
                 .map_err(|error| std::io::Error::other(error.error))?;
-            let worker =
-                Worker::start(paths.clone()).map_err(|error| std::io::Error::other(error.error))?;
+            let worker = std::sync::Arc::new(Worker::start(paths.clone()).map_err(|error| std::io::Error::other(error.error))?);
+            let automatic_backups = automatic_backup::AutomaticBackups::new(paths.data.clone());
+            let backup_scheduler = backup_scheduler::AutomaticBackupScheduler::start(worker.clone(), automatic_backups.clone()).map_err(|error| std::io::Error::other(error.error))?;
             app.manage(AppState {
                 paths: paths.clone(),
                 worker,
+                automatic_backups,
+                backup_scheduler,
                 remote_backups: remote_backup::RemoteBackups::new(paths.data.clone()),
             });
             let config = app
@@ -388,6 +480,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
     app.run(|app, event| {
         if let tauri::RunEvent::Exit = event {
             if let Some(state) = app.try_state::<AppState>() {
+                state.backup_scheduler.stop();
                 state.worker.stop();
             }
         }

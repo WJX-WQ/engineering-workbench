@@ -21,5 +21,5 @@ export function EditTransactionPage() {
   const { id } = useParams();
   const resource = useResource<Transaction>(`/transactions/${id}`);
   const navigate = useNavigate();
-  return <><PageHeader title="修改流水" back={{ to: '/transactions', label: '返回财务记账' }} actions={resource.data && <DeleteButton path={`/transactions/${id}`} title="删除流水" description="删除后会重新计算关联合同、节点与材料商余额，确认删除这笔流水吗？" onDeleted={() => navigate('/transactions')}/>}/><Panel className="form-page">{resource.data ? <TransactionForm key={resource.data.id} initial={resource.data} onSaved={() => navigate('/transactions')} onCancel={() => navigate('/transactions')}/> : <ResourceFeedback resource={resource}/>}</Panel><p className="mt-4 text-sm muted"><Link to="/transactions">查看全部流水</Link></p></>;
+  return <><PageHeader title="修改流水" back={{ to: '/transactions', label: '返回财务记账' }} actions={resource.data && <DeleteButton path={`/transactions/${id}`} title="删除流水" description="流水将移入回收站，并重新计算关联合同、节点与材料商余额。可在财务记账的流水回收站中恢复，确认删除吗？" onDeleted={() => navigate('/transactions')}/>}/><Panel className="form-page">{resource.data ? <TransactionForm key={resource.data.id} initial={resource.data} onSaved={() => navigate('/transactions')} onCancel={() => navigate('/transactions')}/> : <ResourceFeedback resource={resource}/>}</Panel><p className="mt-4 text-sm muted"><Link to="/transactions">查看全部流水</Link></p></>;
 }

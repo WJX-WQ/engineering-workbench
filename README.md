@@ -6,7 +6,13 @@
 
 后续开发、缺陷修复、性能优化和打包发布以 **Rust/Tauri** 为主线，沿用现有 React/TypeScript 界面。新功能直接落到 Rust 版本，不再同步开发或发布 Electron 版本。Electron 相关代码、说明及旧发布物保留为历史参考和数据迁移依据；Node/pnpm 继续用于前端构建、开发工具与必要的兼容验证。
 
-当前公开版本为 [Rust 2.0.0-beta.7](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.7>)，提供 Windows x64 安装版、便携 ZIP 和 SHA-256 校验文件，已包含材料商余额汇总优化。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。以下 beta.1 与 Electron 内容为历史验收记录；当前版本说明见 [beta.7 发布说明](<docs/releases/2.0.0-beta.7.md>)。
+当前公开版本为 [Rust 2.0.0-beta.8](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.8>)，提供 Windows x64 安装版、便携 ZIP 和 SHA-256 校验文件，新增材料商对账单与 Excel 导出、流水回收站及自动本地备份，并保留材料商余额汇总优化。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。以下 beta.1 与 Electron 内容为历史验收记录；当前版本说明见 [beta.8 发布说明](<docs/releases/2.0.0-beta.8.md>)。
+
+## beta.8 新功能（2026-12-08）
+
+`2.0.0-beta.8` 新增三个入口：**材料商详情 → 材料商对账单**（按日期、项目核对并导出 Excel）、**财务记账 → 流水回收站**（查看原内容并恢复）、**数据与备份 → 自动本地备份**。自动备份默认关闭，仅在程序运行时执行；可选每天或间隔 1–168 小时，保留最近 1–100 份校验通过的本账本自动副本。
+
+升级前先用旧版完整备份：本版升级至 **schema 4**，旧版不能读取升级后的账本；回收站不追溯旧版本已删除流水。119 项 Rust 测试、119 项新旧接口对比、5 组 XLSX 及实际 UI 导出的独立校验、16 项新功能桌面验收、最终便携包的 23 项原功能和 10 项原生备份/导入检查，以及中文目录整体移动验收均已通过。安装包和便携 ZIP 已生成并核对 SHA-256，入口、成品链接和验证边界见 [beta.8 发布说明](<docs/releases/2.0.0-beta.8.md>)，测试摘要见 [beta.8 验收记录](<docs/releases/2.0.0-beta.8-verification.json>)。全部运行测试使用新建隔离账本，保留用户已有安装与真实数据。
 
 ## 材料商查询优化（2026-12-07，beta.7）
 

@@ -377,6 +377,8 @@ pub(crate) fn query(kind: &str, raw: &str) -> Result<Query, CoreError> {
     let mut q = Query::new();
     let mut issues = vec![];
     let allowed: &[&str] = match kind {
+        "supplier_statement" => &["start_date", "end_date", "project_id"],
+        "transaction_trash" => &["page", "page_size"],
         "transactions" => &[
             "project_id",
             "contract_id",
@@ -474,7 +476,12 @@ pub(crate) fn query(kind: &str, raw: &str) -> Result<Query, CoreError> {
                     Value::Null
                 }
             }
-        } else if key == "today" || key == "date_from" || key == "date_to" {
+        } else if key == "today"
+            || key == "date_from"
+            || key == "date_to"
+            || key == "start_date"
+            || key == "end_date"
+        {
             let date = if material { trim(&value) } else { &value };
             if !real_date(date) {
                 error = Some("日期必须为真实的 YYYY-MM-DD 日期".into());

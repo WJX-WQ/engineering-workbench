@@ -8,6 +8,8 @@ import { useData } from './hooks/data';
 import { errorMessage } from './api';
 import { isTauriDesktop, windowAction, type WindowAction } from './native';
 
+const TransactionTrashPage = lazy(() => import('./modules/transactions/TransactionTrashPage').then((module) => ({ default: module.TransactionTrashPage })));
+const SupplierStatementPage = lazy(() => import('./modules/suppliers/SupplierStatementPage').then((module) => ({ default: module.SupplierStatementPage })));
 const TransactionsPage = lazy(() => import('./modules/transactions/TransactionsPage').then((module) => ({ default: module.TransactionsPage })));
 const NewTransactionPage = lazy(() => import('./modules/transactions/TransactionPages').then((module) => ({ default: module.NewTransactionPage })));
 const EditTransactionPage = lazy(() => import('./modules/transactions/TransactionPages').then((module) => ({ default: module.EditTransactionPage })));
@@ -154,5 +156,5 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { faile
 }
 
 export function App() {
-  return <Routes><Route element={<Layout/>}><Route index element={<DashboardPage/>}/><Route path="transactions" element={<TransactionsPage/>}/><Route path="transactions/new" element={<NewTransactionPage/>}/><Route path="transactions/:id/edit" element={<EditTransactionPage/>}/><Route path="ledger" element={<LedgerPage/>}/><Route path="projects" element={<ProjectsPage/>}/><Route path="projects/:id/ledger" element={<LedgerPage/>}/><Route path="contracts" element={<ContractsPage/>}/><Route path="contracts/:id" element={<ContractDetailPage/>}/><Route path="suppliers" element={<SuppliersPage/>}/><Route path="suppliers/prices" element={<MaterialPricesPage/>}/><Route path="suppliers/:id" element={<SupplierDetailPage/>}/><Route path="memos" element={<MemosPage/>}/><Route path="memos/new" element={<MemoEditorPage/>}/><Route path="memos/:id/edit" element={<MemoEditorPage/>}/><Route path="settings" element={<DataBackupPage/>}/><Route path="*" element={<NotFoundPage/>}/></Route></Routes>;
+  return <Routes><Route element={<Layout/>}><Route index element={<DashboardPage/>}/><Route path="transactions" element={<TransactionsPage/>}/><Route path="transactions/trash" element={<TransactionTrashPage/>}/><Route path="transactions/new" element={<NewTransactionPage/>}/><Route path="transactions/:id/edit" element={<EditTransactionPage/>}/><Route path="ledger" element={<LedgerPage/>}/><Route path="projects" element={<ProjectsPage/>}/><Route path="projects/:id/ledger" element={<LedgerPage/>}/><Route path="contracts" element={<ContractsPage/>}/><Route path="contracts/:id" element={<ContractDetailPage/>}/><Route path="suppliers" element={<SuppliersPage/>}/><Route path="suppliers/prices" element={<MaterialPricesPage/>}/><Route path="suppliers/:id/statement" element={<SupplierStatementPage/>}/><Route path="suppliers/:id" element={<SupplierDetailPage/>}/><Route path="memos" element={<MemosPage/>}/><Route path="memos/new" element={<MemoEditorPage/>}/><Route path="memos/:id/edit" element={<MemoEditorPage/>}/><Route path="settings" element={<DataBackupPage/>}/><Route path="*" element={<NotFoundPage/>}/></Route></Routes>;
 }

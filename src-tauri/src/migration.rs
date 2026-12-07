@@ -382,7 +382,7 @@ mod tests {
     use super::*;
     use rusqlite::params;
     use tempfile::TempDir;
-    use workbench_core::Core;
+    use workbench_core::{Core, SUPPORTED_SCHEMA_VERSION};
 
     fn seed(directory: &Path, marker: &str) -> PathBuf {
         fs::create_dir_all(directory).unwrap();
@@ -430,7 +430,7 @@ mod tests {
             restored
                 .pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))
                 .unwrap(),
-            3
+            SUPPORTED_SCHEMA_VERSION
         );
         assert_eq!(
             restored
@@ -500,7 +500,7 @@ mod tests {
         let database = seed(&source, "future");
         Connection::open(&database)
             .unwrap()
-            .pragma_update(None, "user_version", 4)
+            .pragma_update(None, "user_version", SUPPORTED_SCHEMA_VERSION + 1)
             .unwrap();
         let original = fs::read(&database).unwrap();
 
