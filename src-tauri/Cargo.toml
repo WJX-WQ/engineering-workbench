@@ -1,0 +1,48 @@
+[package]
+name = "engineering-workbench-desktop"
+version = "2.0.0-beta.5"
+description = "工程工作台 Rust 桌面版"
+edition = "2021"
+rust-version = "1.100"
+default-run = "engineering-workbench"
+
+[[bin]]
+name = "engineering-workbench"
+path = "src/main.rs"
+
+[workspace]
+members = ["crates/workbench-core"]
+resolver = "2"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+workbench-core = { path = "crates/workbench-core" }
+rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["sync"] }
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+percent-encoding = "2"
+sha2 = "0.10"
+base64 = "0.22"
+hmac = "0.12"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
+tempfile = "3"
+zip = { version = "2.4", default-features = false, features = ["deflate"] }
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"
+panic = "unwind"

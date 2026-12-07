@@ -1,0 +1,1190 @@
+[
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 0,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": -1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 1.5,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Invalid input: expected int, received number"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": "100",
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Invalid input: expected number, received string"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 9000000000001,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too big: expected number to be <=9000000000000"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 9007199254740992,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too big: expected int to be <=9007199254740991"
+        },
+        {
+          "path": "amount",
+          "message": "Too big: expected number to be <=9000000000000"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": -9007199254740992,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too small: expected int to be >=-9007199254740991"
+        },
+        {
+          "path": "amount",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 1e+40,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too big: expected int to be <=9007199254740991"
+        },
+        {
+          "path": "amount",
+          "message": "Too big: expected number to be <=9000000000000"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": -1e+40,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too small: expected int to be >=-9007199254740991"
+        },
+        {
+          "path": "amount",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": null,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Invalid input: expected number, received null"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "0000-01-01",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-02-30",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-2-01",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": " 2026-12-02 ",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": true,
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "type",
+          "message": "Invalid option: expected one of \"income\"|\"expense\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": [],
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "type",
+          "message": "Invalid option: expected one of \"income\"|\"expense\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": null,
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "type",
+          "message": "Invalid option: expected one of \"income\"|\"expense\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expensex",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "type",
+          "message": "Invalid option: expected one of \"income\"|\"expense\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1,
+      "voucher_url": "../a.png"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "voucher_url",
+          "message": "附件必须使用本服务生成的上传地址"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/transactions",
+    "body": {
+      "date": "2026-12-02",
+      "type": "expense",
+      "amount": 1,
+      "category": "其他",
+      "project_id": 1,
+      "voucher_url": 42
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "voucher_url",
+          "message": "Invalid input: expected string, received number"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": {
+      "name": ""
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "name",
+          "message": "Too small: expected string to have >=1 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": {
+      "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "name",
+          "message": "Too big: expected string to have <=120 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": {
+      "name": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "name",
+          "message": "Invalid input: expected string, received number"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": {
+      "name": "好项目",
+      "extra": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Unrecognized key: \"extra\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": null,
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Invalid input: expected object, received null"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "body": [],
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Invalid input: expected object, received array"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/projects",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Invalid input: expected object, received undefined"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/suppliers",
+    "body": {
+      "name": "材料商",
+      "is_favorite": true
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "is_favorite",
+          "message": "Invalid input"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/suppliers",
+    "body": {
+      "name": "材料商",
+      "is_favorite": 2
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "is_favorite",
+          "message": "Invalid input"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/suppliers",
+    "body": {
+      "name": "材料商",
+      "category": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "category",
+          "message": "Too big: expected string to have <=500 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/contracts",
+    "body": {
+      "number": "C1",
+      "name": "合同",
+      "type": "procurement",
+      "counterparty": "材料商",
+      "amount": 1,
+      "sign_date": "2026-12-02",
+      "start_date": "2026-12-02",
+      "end_date": "2026-12-01",
+      "project_id": 1
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "end_date",
+          "message": "合同结束日期不能早于开始日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "PUT",
+    "path": "/payments/1",
+    "body": {
+      "name": "节点",
+      "direction": "payable",
+      "amount": 0,
+      "planned_date": "2026-12-02"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "amount",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/material-prices",
+    "body": {
+      "supplier_id": 0,
+      "material_name": "钢材",
+      "unit": "吨",
+      "unit_price": 1,
+      "quote_date": "2026-12-02"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "supplier_id",
+          "message": "Too small: expected number to be >=1"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/material-prices",
+    "body": {
+      "supplier_id": 1,
+      "material_name": " ",
+      "unit": "吨",
+      "unit_price": 1,
+      "quote_date": "2026-12-02"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "material_name",
+          "message": "Too small: expected string to have >=1 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/material-prices",
+    "body": {
+      "supplier_id": 1,
+      "material_name": "钢材",
+      "unit": "吨",
+      "unit_price": 1,
+      "quote_date": "2026-02-30"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "quote_date",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/material-prices",
+    "body": {
+      "supplier_id": 1,
+      "material_name": "钢材",
+      "unit": "吨",
+      "unit_price": 1,
+      "quote_date": "2026-12-02",
+      "tax_status": "bad"
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "tax_status",
+          "message": "Invalid option: expected one of \"included\"|\"excluded\"|\"unspecified\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/material-prices",
+    "body": {
+      "supplier_id": 1,
+      "material_name": "钢材",
+      "unit": "吨",
+      "unit_price": 1,
+      "quote_date": "2026-12-02",
+      "notes": null
+    },
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "notes",
+          "message": "Invalid input: expected string, received null"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?page=0",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?page=01",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?page=9007199254740992",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page",
+          "message": "必须为安全的正整数"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?page_size=101",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page_size",
+          "message": "每页最多 100 条"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?page=1&page=2",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page",
+          "message": "Invalid input: expected string, received array"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?month=2026-13",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "month",
+          "message": "月份必须为 YYYY-MM"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?category=bad",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "category",
+          "message": "Invalid option: expected one of \"工程款\"|\"材料款\"|\"人工费\"|\"办公费\"|\"其他\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?type=bad",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "type",
+          "message": "Invalid option: expected one of \"income\"|\"expense\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?supplier_id=1%20OR%201=1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "supplier_id",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/transactions?extra=1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Unrecognized key: \"extra\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/projects/1/ledger?month=0000-01",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "month",
+          "message": "月份必须为 YYYY-MM"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/projects/1/ledger?page=0",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "page",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/projects/1/ledger?type=expense",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Unrecognized key: \"type\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/contracts?status=paused",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "status",
+          "message": "Invalid option: expected one of \"active\"|\"completed\"|\"terminated\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/contracts?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "q",
+          "message": "Too big: expected string to have <=200 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/suppliers?category=%20",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "category",
+          "message": "Too small: expected string to have >=1 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/suppliers?favorite=2",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "favorite",
+          "message": "Invalid option: expected one of \"0\"|\"1\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/dashboard?today=2026-02-30",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "today",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/health?extra=1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Unrecognized key: \"extra\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?supplier_id=0",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "supplier_id",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?category=",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "category",
+          "message": "Too small: expected string to have >=1 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?date_from=2026-02-30",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date_from",
+          "message": "日期必须为真实的 YYYY-MM-DD 日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?date_from=2026-12-03&date_to=2026-12-02",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "date_from",
+          "message": "报价起始日期不能晚于结束日期"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?price_min=-1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "price_min",
+          "message": "Invalid string: must match pattern /^(?:0|[1-9]\\d*)$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?price_max=9000000000001",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "price_max",
+          "message": "价格超出允许范围"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?price_min=2&price_max=1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "price_min",
+          "message": "最低价格不能高于最高价格"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?latest=true",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "latest",
+          "message": "Invalid input: expected \"1\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?sort=cheapest",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "sort",
+          "message": "Invalid option: expected one of \"quote_date_desc\"|\"price_asc\"|\"price_desc\"|\"material_asc\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?limit=0",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "limit",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?limit=201",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "limit",
+          "message": "每页最多 200 条"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?offset=-1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "offset",
+          "message": "Invalid string: must match pattern /^(?:0|[1-9]\\d*)$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?q=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "q",
+          "message": "Too big: expected string to have <=200 characters"
+        }
+      ]
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/material-prices?extra=1",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Unrecognized key: \"extra\""
+        }
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/projects/0",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/projects/01",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "Invalid string: must match pattern /^[1-9]\\d*$/"
+        }
+      ]
+    }
+  },
+  {
+    "method": "DELETE",
+    "path": "/projects/9007199254740992",
+    "expected": {
+      "error": "请求参数无效",
+      "details": [
+        {
+          "path": "",
+          "message": "必须为安全的正整数"
+        }
+      ]
+    }
+  }
+]

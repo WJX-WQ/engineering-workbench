@@ -1,0 +1,55 @@
+/* Project analysis uses the same compact desktop report style as the ledger. */
+.ledger-stack { display: flex; flex-direction: column; gap: 12px; }
+.ledger-project-bar { display: flex; align-items: end; gap: 12px 18px; padding: 12px 14px; min-width: 0; }
+.ledger-project-bar > .field { width: min(420px, 55%); min-width: 240px; }
+.ledger-project-bar select { width: 100%; }
+.ledger-project-info { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-bottom: 8px; min-width: 0; color: #5a6b7b; }
+.ledger-project-info > span:last-child { overflow-wrap: anywhere; }
+.ledger-manage-link { margin-left: auto; white-space: nowrap; padding: 8px 0; }
+.ledger-overview { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; }
+.ledger-caption { color: #5a6b7b; font-size: 12px; }
+.ledger-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin: 0; padding: 14px; }
+.ledger-totals dt { color: #5a6b7b; font-size: 12px; margin-bottom: 5px; }
+.ledger-totals dd { margin: 0; font-size: 18px; line-height: 26px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ledger-pending { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ledger-pending p { font-size: 12px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ledger-explanation { color: #5a6b7b; font-size: 12px; line-height: 1.7; padding: 0 14px 12px; }
+.ledger-scope-note { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 10px 14px; border: 1px solid #e2e8ef; border-radius: 4px; color: #9a6b1f; background: #fdf8ee; font-size: 12px; line-height: 1.7; }
+.ledger-breakdown { display: grid; grid-template-columns: minmax(250px, .7fr) minmax(0, 1.3fr); align-items: stretch; gap: 12px; }
+.ledger-category-list { list-style: none; margin: 0; padding: 12px 14px; display: grid; gap: 12px; }
+.ledger-category-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 4px; align-items: center; }
+.ledger-category-label { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 10px; font-size: 12px; }
+.ledger-category-label strong { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ledger-category-list progress { appearance: none; border: 0; border-radius: 2px; height: 5px; width: 100%; background: #eef2f6; accent-color: #2f6fa8; overflow: hidden; }
+.ledger-category-list progress::-webkit-progress-bar { background: #eef2f6; }
+.ledger-category-list progress::-webkit-progress-value { background: #2f6fa8; }
+.ledger-category-list progress::-moz-progress-bar { background: #2f6fa8; }
+.ledger-category-count { color: #5a6b7b; font-size: 11px; font-variant-numeric: tabular-nums; }
+.ledger-months { max-height: 292px; overflow: auto; }
+.ledger-months table { min-width: 470px; }
+.ledger-months thead, .ledger-contracts thead { position: sticky; top: 0; z-index: 1; }
+.ledger-month-link { border: 0; background: transparent; padding: 4px 0; color: #2f6fa8; font-size: 12px; font-variant-numeric: tabular-nums; text-underline-offset: 3px; white-space: nowrap; }
+.ledger-month-link:hover { text-decoration: underline; }
+.table-wrap.ledger-months tbody tr.ledger-selected-month,
+.table-wrap.ledger-months tbody tr.ledger-selected-month:hover { background: #e9f2f9; }
+.ledger-contracts { max-height: 340px; overflow: auto; }
+.ledger-contracts table { min-width: 860px; }
+.ledger-contracts td:first-child { min-width: 230px; max-width: 310px; overflow-wrap: anywhere; }
+.ledger-contract-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; color: #5a6b7b; margin: 4px 0; }
+.ledger-contract-warning { color: #9a6b1f; margin-top: 4px; font-size: 11px; }
+.ledger-contracts + .ledger-explanation { padding-top: 10px; border-top: 1px solid #eef2f6; }
+.ledger-detail-section { scroll-margin-top: 16px; min-width: 0; }
+.ledger-filter-hint { color: #5a6b7b; font-size: 12px; align-self: end; padding-bottom: 8px; margin-left: auto; }
+@media (min-width: 1900px) {
+  .ledger-stack { display: grid; grid-template-columns: minmax(760px, 1fr) minmax(860px, 1.2fr); align-items: start; }
+  .ledger-stack > * { grid-column: 1 / -1; min-width: 0; }
+  .ledger-stack > .ledger-breakdown { grid-column: 1; grid-template-columns: minmax(270px, .7fr) minmax(470px, 1.3fr); }
+  .ledger-stack > .ledger-contract-section { grid-column: 2; }
+}
+@media (max-width: 1100px) {
+  .ledger-overview { grid-template-columns: 1fr; }
+  .ledger-breakdown { grid-template-columns: minmax(230px, .7fr) minmax(0, 1.3fr); }
+  .ledger-project-bar { flex-wrap: wrap; }
+  .ledger-project-info { flex: 1; }
+  .ledger-totals dd { font-size: 17px; }
+}

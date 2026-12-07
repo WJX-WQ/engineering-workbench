@@ -1,0 +1,49 @@
+.memos-panel { overflow: hidden; }
+.memo-filters > .field:first-child { flex-basis: 320px; }
+.memo-workspace { display: grid; grid-template-columns: minmax(260px, 32%) minmax(0, 1fr); border-top: 1px solid var(--border); min-height: 440px; }
+.memo-index { min-width: 0; border-right: 1px solid var(--border); background: #f7f9fc; }
+.memo-index-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.memo-index-heading h2, .memo-index-heading span { font-size: 12px; }
+.memo-items { list-style: none; padding: 0; margin: 0; max-height: min(640px, calc(100dvh - 326px)); min-height: 300px; overflow-y: auto; }
+.memo-items li + li { border-top: 1px solid #eef2f6; }
+.memo-item { display: flex; flex-direction: column; gap: 7px; width: 100%; padding: 14px; border: 0; border-radius: 0; background: transparent; text-align: left; color: #2b3a4a; }
+.memo-item:hover { background: #eef4f9; }
+.memo-item:focus-visible { outline-offset: -3px; }
+.memo-item.selected { background: #e9f2f9; box-shadow: inset 0 0 0 1px #bcd0e0; }
+.memo-item strong { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; line-height: 1.5; }
+.memo-item-excerpt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 12px; line-height: 1.6; color: #5a6b7b; }
+.memo-item.selected .memo-item-excerpt { color: #2f6fa8; }
+.memo-item-meta { display: flex; flex-wrap: wrap; gap: 3px 10px; min-width: 0; font-size: 11px; line-height: 1.6; color: #5a6b7b; }
+.memo-item.selected .memo-item-meta { color: #2f6fa8; }
+.memo-item-meta > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.memo-item-meta time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.memo-reader { min-width: 0; padding: 20px 24px 28px; }
+.memo-reader-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.memo-reader-title { min-width: 0; }
+.memo-reader-title h2 { font-size: 18px; line-height: 1.55; overflow-wrap: anywhere; }
+.memo-reader-title p { font-size: 12px; margin-top: 7px; overflow-wrap: anywhere; }
+.memo-reader-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+.memo-dates { display: flex; flex-wrap: wrap; gap: 5px 22px; margin: 16px 0 0; padding: 10px 0 14px; border-bottom: 1px solid #eef2f6; font-size: 11px; color: #6b7a8a; font-variant-numeric: tabular-nums; }
+.memo-dates > div { display: flex; align-items: baseline; gap: 7px; }
+.memo-dates dd { margin: 0; }
+.memo-body { max-width: 75ch; padding-top: 22px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; }
+.memo-no-content { padding-top: 22px; font-size: 12px; }
+.memo-form-top { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); align-items: start; gap: 18px; margin-bottom: 20px; }
+.memo-editor-panel .memo-form { max-width: none; }
+.memo-content-field textarea { resize: vertical; min-height: 280px; line-height: 1.8; }
+.memo-character-count { text-align: right; font-size: 11px; font-variant-numeric: tabular-nums; }
+.memo-discard { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); margin-top: 18px; padding-top: 14px; }
+.memo-discard > span { margin-right: auto; color: #a9433c; }
+.memo-error-back { padding: 0 16px 16px; }
+@media (max-width: 1100px) {
+  .memo-workspace { grid-template-columns: minmax(250px, 36%) minmax(0, 1fr); }
+  .memo-reader { padding: 16px; }
+  .memo-reader-heading { flex-wrap: wrap; }
+  .memo-reader-actions { width: 100%; }
+  .memo-form-top { grid-template-columns: minmax(0, 1fr) minmax(200px, .7fr); gap: 14px; }
+}
+@media (min-width: 1700px) {
+  .memo-workspace { grid-template-columns: minmax(320px, 28%) minmax(0, 1fr); }
+  .memo-reader { padding: 24px 36px 32px; }
+  .memo-form-top { grid-template-columns: minmax(0, 1fr) minmax(260px, 32%); }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "engineering-workbench-desktop",
+  "productName": "工程工作台",
+  "version": "1.1.1",
+  "private": true,
+  "main": "dist/main.cjs"
+}

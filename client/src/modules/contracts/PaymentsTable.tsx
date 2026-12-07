@@ -1,0 +1,10 @@
+import { Link } from 'react-router-dom';
+import type { Contract, Payment } from '../../../../shared/types';
+import { Badge, Button, DeleteButton } from '../../components/ui';
+import { money } from '../../lib/money';
+import { transactionLink } from '../../lib/format';
+import { paymentStatuses } from '../../lib/labels';
+
+export function PaymentsTable({ contract, payments, onEdit }: { contract: Contract; payments: Payment[]; onEdit: (payment: Payment) => void }) {
+  return <div className="table-wrap"><table><thead><tr><th>节点名称 / 方向</th><th>计划日期</th><th className="numeric">计划金额</th><th className="numeric">已结金额</th><th className="numeric">剩余金额</th><th>实际日期 / 状态</th><th className="text-right">操作</th></tr></thead><tbody>{payments.map((payment) => <tr key={payment.id}><td><span className="font-medium">{payment.name || '未命名节点'}</span><div className="muted text-xs mt-1">{payment.direction === 'receivable' ? '应收款' : '应付款'}</div></td><td className={`tabular-nums whitespace-nowrap ${payment.status === 'overdue' ? 'expense' : ''}`}>{payment.planned_date}</td><td className="numeric">{money(payment.amount)}</td><td className="numeric">{money(payment.settled_amount)}</td><td className="numeric font-semibold">{money(payment.remaining_amount)}</td><td><div className="tabular-nums text-xs mb-1">{payment.actual_date || '尚未结清'}</div><Badge tone={payment.status === 'overdue' ? 'danger' : payment.remaining_amount === 0 ? 'success' : 'neutral'}>{paymentStatuses[payment.status]}</Badge></td><td><div className="row-actions">{payment.remaining_amount > 0 && <Link to={transactionLink({ type: payment.direction === 'receivable' ? 'income' : 'expense', project_id: contract.project_id, contract_id: contract.id, supplier_id: contract.supplier_id, payment_id: payment.id, amount: payment.remaining_amount })}>去记账</Link>}<Button variant="ghost" onClick={() => onEdit(payment)}>编辑</Button><DeleteButton path={`/payments/${payment.id}`} title="删除计划节点" description={`确认删除“${payment.name || '未命名节点'}”吗？已关联流水的节点不可删除。`}/></div></td></tr>)}</tbody></table></div>;
+}

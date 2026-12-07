@@ -1,0 +1,50 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "工程工作台 Rust Beta",
+  "version": "2.0.0-beta.5",
+  "identifier": "cn.engineering.workbench.rust.beta",
+  "mainBinaryName": "engineering-workbench",
+  "build": {
+    "frontendDist": "../client/dist"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [{
+      "label": "main",
+      "create": false,
+      "title": "工程工作台 Rust Beta",
+      "width": 1360,
+      "height": 860,
+      "minWidth": 1000,
+      "minHeight": 680,
+      "center": true,
+      "decorations": false,
+      "resizable": true,
+      "visible": true,
+      "browserAcceleratorKeys": false,
+      "dragDropEnabled": false
+    }],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http://workbench-upload.localhost; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'self'; frame-src 'none'",
+      "capabilities": ["main-window"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["icons/icon.ico"],
+    "targets": ["nsis"],
+    "category": "Productivity",
+    "shortDescription": "工程账务、合同与材料报价管理",
+    "longDescription": "独立的 Rust/Tauri 测试版本，保留既有账务口径；与 Electron 正式版使用不同的安装标识和数据目录。",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["SimpChinese"],
+        "displayLanguageSelector": false,
+        "installerHooks": "nsis/hooks.nsh",
+        "startMenuFolder": "工程工作台 Rust Beta"
+      }
+    }
+  }
+}

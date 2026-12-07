@@ -1,0 +1,257 @@
+.material-prices {
+  --price-border: #e2e8ef;
+  --price-muted: #6b7a8a;
+  --price-blue: #2f6fa8;
+  min-width: 0;
+}
+
+.material-prices .page-header {
+  align-items: center;
+}
+
+.material-price-filter-panel {
+  padding: 14px;
+}
+
+.material-price-results {
+  margin-top: 14px;
+}
+
+.material-price-filter-panel,
+.material-price-results {
+  border-color: var(--price-border);
+}
+
+.material-price-filter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--price-border);
+}
+
+.material-price-filter-head h2 {
+  margin: 0;
+  color: #2b3a4a;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.material-price-filter-head p {
+  margin: 4px 0 0;
+  color: var(--price-muted);
+  font-size: 12px;
+}
+
+.material-price-filter-head .btn {
+  flex: 0 0 auto;
+}
+
+.material-price-filters {
+  display: grid;
+  grid-template-columns: minmax(240px, 2fr) minmax(170px, 1fr) repeat(2, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding-top: 14px;
+}
+
+.material-price-advanced {
+  grid-template-columns: repeat(4, minmax(145px, 1fr));
+  padding-top: 12px;
+}
+
+.material-price-filter-actions {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #eef2f6;
+}
+
+.material-price-latest {
+  display: flex;
+  flex: 1 1 360px;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.latest-filter-note {
+  max-width: 65ch;
+  color: var(--price-muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.material-price-filter-actions .field {
+  flex: 0 1 200px;
+  min-width: 180px;
+}
+
+.material-price-filter-actions .checkbox-label {
+  min-height: 20px;
+}
+
+.material-price-filter-actions .btn {
+  height: 32px;
+}
+
+.material-price-results .panel-heading {
+  align-items: center;
+}
+
+.price-result-count {
+  color: var(--price-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.price-query-blocked {
+  padding: 22px 16px;
+  color: #9a6b1f;
+  background: #fdf8ee;
+  border: 1px solid #e6d2a6;
+  border-radius: 4px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.material-price-table-wrap {
+  overflow-x: auto;
+}
+
+.material-price-table {
+  min-width: 880px;
+}
+
+.material-price-table th,
+.material-price-table td {
+  vertical-align: middle;
+}
+
+.material-price-table td strong {
+  color: #2b3a4a;
+  font-weight: 650;
+}
+
+.material-price-table td.numeric strong {
+  color: var(--price-blue);
+}
+
+.table-subline {
+  display: block;
+  margin-top: 3px;
+  color: var(--price-muted);
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+.material-price-table .row-actions {
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+.material-price-table .row-actions .btn {
+  gap: 4px;
+}
+
+.material-price-form .price-form-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(170px, 1fr));
+  gap: 14px 16px;
+}
+
+.material-price-form .field.col-span-full {
+  grid-column: 1 / -1;
+}
+
+.material-price-form input,
+.material-price-form select,
+.material-price-form textarea {
+  width: 100%;
+}
+
+.history-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  color: #5a6b7b;
+  background: #f4f7fa;
+  border: 1px solid var(--price-border);
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.history-intro svg {
+  flex: 0 0 auto;
+  color: var(--price-blue);
+  margin-top: 1px;
+}
+
+.material-price-history {
+  min-width: 700px;
+}
+
+.material-price-history td,
+.material-price-history th {
+  vertical-align: middle;
+}
+
+@media (max-width: 1180px) {
+  .material-price-filters {
+    grid-template-columns: minmax(220px, 2fr) repeat(3, minmax(145px, 1fr));
+  }
+
+  .material-price-advanced {
+    grid-template-columns: repeat(3, minmax(145px, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .material-price-filter-head {
+    gap: 10px;
+  }
+
+  .material-price-filters,
+  .material-price-advanced {
+    grid-template-columns: repeat(2, minmax(150px, 1fr));
+  }
+
+  .material-price-form .price-form-grid {
+    grid-template-columns: repeat(2, minmax(170px, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .material-price-filter-head,
+  .material-price-filter-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .material-price-filters,
+  .material-price-advanced,
+  .material-price-form .price-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .material-price-filters .field:first-child,
+  .material-price-form .field.col-span-full {
+    grid-column: auto;
+  }
+
+  .material-price-latest,
+  .material-price-filter-actions .field {
+    flex-basis: auto;
+  }
+
+  .material-price-filter-actions .field {
+    width: 100%;
+  }
+}
