@@ -2,7 +2,13 @@
 
 面向工程公司日常记账、合同节点和材料商往来的单用户桌面程序。包含工作台、财务记账、项目账本、合同管理、材料商、项目管理，以及本地数据与备份。
 
-## Rust Beta 当前状态（2026-12-05）
+## 技术主线（2026-12-07）
+
+后续开发、缺陷修复、性能优化和打包发布以 **Rust/Tauri** 为主线，沿用现有 React/TypeScript 界面。新功能直接落到 Rust 版本，不再同步开发或发布 Electron 版本。Electron 相关代码、说明及旧发布物保留为历史参考和数据迁移依据；Node/pnpm 继续用于前端构建、开发工具与必要的兼容验证。
+
+当前公开版本为 [Rust 2.0.0-beta.6](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.6>)，提供 Windows x64 安装版、便携 ZIP 和 SHA-256 校验文件。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。以下 beta.1 与 Electron 内容为历史验收记录；当前版本说明见 [beta.6 发布说明](<docs/releases/2.0.0-beta.6.md>)。
+
+## Rust Beta 历史验收记录（2026-12-05，beta.1）
 
 Rust/Tauri `2.0.0-beta.1` 已完成本机隔离验收并生成安装包与便携 ZIP。采用 Tauri 2 + Rust + 现有 React/Tailwind 界面，业务由独立 [workbench-core](<src-tauri/crates/workbench-core/README.md>) 执行，桌面层通过受控 IPC 和专用数据库线程访问 bundled SQLite。打包后的应用不携带 Node、Electron、Express 或 better-sqlite3 运行时；开发构建与新旧兼容测试仍使用 Node/pnpm。Windows 10/11 x64 成品需要 Microsoft Edge WebView2 Runtime：安装版配置为缺少时下载官方运行时，ZIP 需要电脑已安装运行时。
 
