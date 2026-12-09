@@ -159,15 +159,7 @@ async fn upload_attachment(
         InvokeBody::Raw(_) => return Err(DesktopError::new(413, "单个文件不能超过 10 MB")),
         _ => return Err(DesktopError::new(400, "附件必须通过二进制方式上传")),
     };
-    state
-        .worker
-        .call(|reply| Job::Upload {
-            kind,
-            name,
-            bytes,
-            reply,
-        })
-        .await
+    state.worker.upload(kind, name, bytes).await
 }
 #[tauri::command]
 fn desktop_info(

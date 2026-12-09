@@ -6,7 +6,7 @@
 
 后续开发、缺陷修复、性能优化和打包发布以 **Rust/Tauri** 为主线，沿用现有 React/TypeScript 界面。新功能直接落到 Rust 版本，不再同步开发或发布 Electron 版本。Electron 相关代码、说明及旧发布物保留为历史参考和数据迁移依据；Node/pnpm 继续用于前端构建、开发工具与必要的兼容验证。
 
-当前公开版本为 [Rust 2.0.0-beta.8](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.8>)，提供 Windows x64 安装版、便携 ZIP 和 SHA-256 校验文件，新增材料商对账单与 Excel 导出、流水回收站及自动本地备份，并保留材料商余额汇总优化。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。以下 beta.1 与 Electron 内容为历史验收记录；当前版本说明见 [beta.8 发布说明](<docs/releases/2.0.0-beta.8.md>)。
+当前 Rust/Tauri 源码版本为 **2.0.0-beta.9**；上一公开发布仍为 [Rust 2.0.0-beta.8](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.8>)。beta.9 聚焦 SQLite 流式聚合、Tauri 上传线程与前端资源缓存优化，不宣称未经基准测试的性能百分比；本次构建及验证记录见 [beta.9 说明](<docs/releases/2.0.0-beta.9.md>)。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。beta.1、beta.8 与 Electron 内容为既有历史验收记录；上一公开功能说明见 [beta.8 发布说明](<docs/releases/2.0.0-beta.8.md>)。
 
 ## beta.8 新功能（2026-12-08）
 

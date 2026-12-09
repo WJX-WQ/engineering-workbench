@@ -114,6 +114,19 @@ test('局部重新加载不取消其他已订阅消费者，新读取独立发�
   assert.deepEqual(await loader.get('/projects', new AbortController().signal), { version: 2 });
 });
 
+test('按路径订阅即使尚无缓存项也能收到失效通知', async () => {
+  let starts = 0;
+  const loader = createResourceLoader(async () => ({ sequence: ++starts }));
+  let invalidations = 0;
+  const stop = loader.subscribe('/dashboard?view=summary', () => { invalidations += 1; });
+  loader.invalidateWhere((path) => path.startsWith('/dashboard'));
+  assert.equal(invalidations, 1);
+  stop();
+  await loader.get('/dashboard?view=summary', new AbortController().signal);
+  loader.invalidate('/dashboard?view=summary');
+  assert.equal(invalidations, 1);
+});
+
 test('预先取消的消费者不创建请求', async () => {
   let starts = 0;
   const loader = createResourceLoader(async () => { starts += 1; });

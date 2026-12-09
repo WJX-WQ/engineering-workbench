@@ -13,7 +13,7 @@ pub use error::CoreError;
 use rusqlite::{
     params_from_iter,
     types::{Value as SqlValue, ValueRef},
-    Connection,
+    Connection, Row,
 };
 use serde_json::{json, Value};
 use std::{
@@ -25,6 +25,27 @@ pub use uploads::{is_generated_file_name, MAX_UPLOAD_BYTES};
 use validation::{Object, Query, MAX_SAFE};
 type Result<T> = std::result::Result<T, CoreError>;
 pub const SUPPORTED_SCHEMA_VERSION: i64 = 4;
+
+fn decode_row(row: &Row<'_>, names: &[String]) -> Result<Value> {
+    let mut object = Object::new();
+    for (index, name) in names.iter().enumerate() {
+        let value = match row.get_ref(index)? {
+            ValueRef::Null => Value::Null,
+            ValueRef::Integer(n) => {
+                if !(-MAX_SAFE..=MAX_SAFE).contains(&n) {
+                    return Err(CoreError::new(500, "数据库包含非安全整数金额"));
+                }
+                json!(n)
+            }
+            ValueRef::Real(_) => return Err(CoreError::new(500, "数据库包含非安全整数金额")),
+            ValueRef::Text(text) => json!(std::str::from_utf8(text)
+                .map_err(|_| CoreError::new(500, "服务器内部错误"))?),
+            ValueRef::Blob(_) => return Err(CoreError::new(500, "服务器内部错误")),
+        };
+        object.insert(name.clone(), value);
+    }
+    Ok(Value::Object(object))
+}
 
 pub struct Core {
     db: Connection,
@@ -319,7 +340,7 @@ impl Core {
         params: &[SqlValue],
         mut visit: impl FnMut(Value) -> Result<()>,
     ) -> Result<()> {
-        let mut statement = self.db.prepare(sql)?;
+        let mut statement = self.db.prepare_cached(sql)?;
         let names = statement
             .column_names()
             .into_iter()
@@ -327,31 +348,59 @@ impl Core {
             .collect::<Vec<_>>();
         let mut cursor = statement.query(params_from_iter(params.iter()))?;
         while let Some(row) = cursor.next()? {
-            let mut object = Object::new();
-            for (index, name) in names.iter().enumerate() {
-                let value = match row.get_ref(index)? {
-                    ValueRef::Null => Value::Null,
-                    ValueRef::Integer(n) => {
-                        if !(-MAX_SAFE..=MAX_SAFE).contains(&n) {
-                            return Err(CoreError::new(500, "数据库包含非安全整数金额"));
-                        }
-                        json!(n)
-                    }
-                    ValueRef::Real(_) => {
-                        return Err(CoreError::new(500, "数据库包含非安全整数金额"))
-                    }
-                    ValueRef::Text(text) => json!(std::str::from_utf8(text)
-                        .map_err(|_| CoreError::new(500, "服务器内部错误"))?),
-                    ValueRef::Blob(_) => return Err(CoreError::new(500, "服务器内部错误")),
-                };
-                object.insert(name.clone(), value);
-            }
-            visit(Value::Object(object))?;
+            visit(decode_row(row, &names)?)?;
         }
         Ok(())
     }
     fn one(&self, sql: &str, params: &[SqlValue]) -> Result<Option<Value>> {
-        Ok(self.all(sql, params)?.into_iter().next())
+        let mut statement = self.db.prepare_cached(sql)?;
+        let names = statement
+            .column_names()
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let mut cursor = statement.query(params_from_iter(params.iter()))?;
+        cursor
+            .next()?
+            .map(|row| decode_row(row, &names))
+            .transpose()
+    }
+    pub(crate) fn transaction_totals(
+        &self,
+        sql: &str,
+        params: &[SqlValue],
+    ) -> Result<(i64, Value)> {
+        let mut statement = self.db.prepare_cached(sql)?;
+        let mut cursor = statement.query(params_from_iter(params.iter()))?;
+        let (mut income, mut expense, mut total) = (0i128, 0i128, 0i64);
+        while let Some(row) = cursor.next()? {
+            let kind = match row.get_ref(0)? {
+                ValueRef::Text(value) => std::str::from_utf8(value)
+                    .map_err(|_| CoreError::new(500, "服务器内部错误"))?,
+                _ => return Err(CoreError::new(500, "数据库包含无效流水类型")),
+            };
+            let amount = match row.get_ref(1)? {
+                ValueRef::Integer(value) if (-MAX_SAFE..=MAX_SAFE).contains(&value) => value,
+                _ => return Err(CoreError::new(500, "数据库包含非安全整数金额")),
+            };
+            if kind == "income" {
+                income += i128::from(amount);
+            } else {
+                expense += i128::from(amount);
+            }
+            total = total
+                .checked_add(1)
+                .filter(|&count| count <= MAX_SAFE)
+                .ok_or_else(|| CoreError::new(500, "流水数量超出安全范围"))?;
+        }
+        Ok((
+            total,
+            json!({
+                "income": validation::safe_amount(income)?,
+                "expense": validation::safe_amount(expense)?,
+                "balance": validation::safe_amount(income - expense)?
+            }),
+        ))
     }
     fn require(&self, table: &str, id: i64, related: bool) -> Result<Value> {
         self.one(&format!("SELECT * FROM {table} WHERE id=?"), &[id.into()])?

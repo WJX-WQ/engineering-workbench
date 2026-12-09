@@ -1,6 +1,8 @@
 import { abortReason, withAbortSignal } from './abort';
 
 type LoadResource = (path: string, signal: AbortSignal) => Promise<unknown>;
+type Invalidation = string | ((path: string) => boolean);
+type ResourceListener = () => void;
 interface Entry {
   controller: AbortController;
   promise: Promise<unknown>;
@@ -12,11 +14,23 @@ interface Entry {
 /** Small, provider-scoped cache. All mutations and explicit refreshes invalidate it. */
 export function createResourceLoader(load: LoadResource, { maxEntries = 64, ttlMs = 30_000, now = Date.now } = {}) {
   const entries = new Map<string, Entry>();
-  function invalidate(path?: string) {
-    for (const [key, entry] of entries) {
-      if (path !== undefined && path !== key) continue;
-      entries.delete(key);
-      if (!entry.settled && !entry.readers) entry.controller.abort();
+  const listeners = new Map<string, Set<ResourceListener>>();
+  function notify(path: string): void {
+    listeners.get(path)?.forEach((listener) => listener());
+  }
+  function matches(path: string, invalidation: Invalidation | undefined): boolean {
+    return invalidation === undefined || (typeof invalidation === 'string' ? invalidation === path : invalidation(path));
+  }
+  function invalidate(path?: Invalidation, notifyListeners = true) {
+    const paths = new Set([...entries.keys(), ...listeners.keys()]);
+    for (const key of paths) {
+      if (!matches(key, path)) continue;
+      const entry = entries.get(key);
+      if (entry) {
+        entries.delete(key);
+        if (!entry.settled && !entry.readers) entry.controller.abort();
+      }
+      if (notifyListeners) notify(key);
     }
   }
   function trim() {
@@ -63,5 +77,19 @@ export function createResourceLoader(load: LoadResource, { maxEntries = 64, ttlM
       });
     });
   }
-  return { get, invalidate };
+  return {
+    get,
+    invalidate: (path?: Invalidation) => invalidate(path),
+    invalidateWhere: (predicate: (path: string) => boolean) => invalidate(predicate),
+    invalidateSilently: () => invalidate(undefined, false),
+    subscribe: (path: string, listener: ResourceListener) => {
+      const group = listeners.get(path) ?? new Set<ResourceListener>();
+      group.add(listener);
+      listeners.set(path, group);
+      return () => {
+        group.delete(listener);
+        if (!group.size && listeners.get(path) === group) listeners.delete(path);
+      };
+    },
+  };
 }

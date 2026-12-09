@@ -23,12 +23,33 @@ function nativeApiError(error: unknown): ApiError {
   return new ApiError(error instanceof Error ? error.message : typeof error === 'string' ? error : '本地请求失败，请重试。', 0);
 }
 
-export async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+export interface ApiMutation { method: string; path: string }
+type MutationListener = (mutation: ApiMutation) => void;
+const mutationListeners = new Set<MutationListener>();
+
+export function subscribeApiMutations(listener: MutationListener): () => void {
+  mutationListeners.add(listener);
+  return () => mutationListeners.delete(listener);
+}
+
+function emitMutation(method: string, path: string): void {
+  const mutation = { method, path } satisfies ApiMutation;
+  for (const listener of mutationListeners) listener(mutation);
+}
+
+type NativeRequestOptions = RequestInit & { nativeBody?: unknown };
+
+async function requestInternal<T>(path: string, options: NativeRequestOptions): Promise<T> {
   if (options.signal?.aborted) throw abortReason(options.signal);
   if (isTauriDesktop()) {
     try {
-      if (options.body != null && typeof options.body !== 'string') throw new ApiError('本地请求内容格式不正确，请重试。', 400);
-      const body = options.body == null ? null : JSON.parse(options.body as string);
+      let body: unknown = null;
+      if ('nativeBody' in options) {
+        body = options.nativeBody;
+      } else if (options.body != null) {
+        if (typeof options.body !== 'string') throw new ApiError('本地请求内容格式不正确，请重试。', 400);
+        body = JSON.parse(options.body);
+      }
       return await withAbortSignal(() => invokeNative<T>('api_request', { method: (options.method ?? 'GET').toUpperCase(), path, body }), options.signal);
     } catch (error) {
       if (options.signal?.aborted) throw abortReason(options.signal);
@@ -38,11 +59,14 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   }
   let response: Response;
   try {
+    const { nativeBody, ...fetchOptions } = options;
+    const fetchBody: BodyInit | null | undefined = nativeBody !== undefined ? JSON.stringify(nativeBody) : fetchOptions.body;
     response = await fetch(`/api${path}`, {
-      ...options,
+      ...fetchOptions,
+      ...(fetchBody !== undefined ? { body: fetchBody } : {}),
       headers: {
         Accept: 'application/json',
-        ...(options.body && !(options.body instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
+        ...(fetchBody && !(fetchBody instanceof FormData) ? { 'Content-Type': 'application/json' } : {}),
         ...options.headers,
       },
     });
@@ -70,11 +94,27 @@ export async function request<T>(path: string, options: RequestInit = {}): Promi
   return body as T;
 }
 
+/** Keep the public RequestInit contract; native JSON bodies may be supplied by api.post/put without a round trip. */
+export function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+  return requestInternal<T>(path, options);
+}
+
 export const api = {
   get: <T,>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
-  post: <T,>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) }),
-  put: <T,>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) }),
-  delete: async (path: string): Promise<void> => { await request<void>(path, { method: 'DELETE' }); },
+  post: async <T,>(path: string, body: unknown) => {
+    const result = await requestInternal<T>(path, { method: 'POST', nativeBody: body });
+    emitMutation('POST', path);
+    return result;
+  },
+  put: async <T,>(path: string, body: unknown) => {
+    const result = await requestInternal<T>(path, { method: 'PUT', nativeBody: body });
+    emitMutation('PUT', path);
+    return result;
+  },
+  delete: async (path: string): Promise<void> => {
+    await request<void>(path, { method: 'DELETE' });
+    emitMutation('DELETE', path);
+  },
   upload: async (file: File, kind: 'voucher' | 'contract', signal?: AbortSignal) => {
     if (isTauriDesktop()) {
       try { return await uploadNativeAttachment(file, kind, signal); }

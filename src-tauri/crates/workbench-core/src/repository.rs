@@ -15,20 +15,6 @@ fn sum(rows: &[Value]) -> Result<i128> {
         Ok(total + stored_amount(&row["amount"])?)
     })
 }
-fn summary(rows: &[Value]) -> Result<Value> {
-    let (mut income, mut expense) = (0i128, 0i128);
-    for row in rows {
-        let amount = stored_amount(&row["amount"])?;
-        if row["type"] == "income" {
-            income += amount;
-        } else {
-            expense += amount;
-        }
-    }
-    Ok(
-        json!({"income":safe_amount(income)?,"expense":safe_amount(expense)?,"balance":safe_amount(income-expense)?}),
-    )
-}
 fn where_transactions(query: &Query) -> Result<(String, Vec<SqlValue>)> {
     let mut clauses = vec![];
     let mut params = vec![];
@@ -70,8 +56,10 @@ impl Core {
     }
     pub(crate) fn transactions(&self, query: &Query) -> Result<Value> {
         let (clause, mut params) = where_transactions(query)?;
-        let totals=self.all(&format!("SELECT t.type,t.amount FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id{clause}"),&params)?;
-        let total=self.one(&format!("SELECT COUNT(*) AS total FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id{clause}"),&params)?.unwrap()["total"].clone();
+        let (total, summary) = self.transaction_totals(
+            &format!("SELECT t.type,t.amount FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id{clause}"),
+            &params,
+        )?;
         let page = query.get("page").and_then(Value::as_i64).unwrap_or(1);
         let page_size = query.get("page_size").and_then(Value::as_i64).unwrap_or(50);
         let offset = (page as i128 - 1) * page_size as i128;
@@ -86,7 +74,7 @@ impl Core {
             ),
             &params,
         )?;
-        Ok(json!({"items":items,"total":total,"summary":summary(&totals)?}))
+        Ok(json!({"items":items,"total":total,"summary":summary}))
     }
     pub(crate) fn transaction(&self, id: i64) -> Result<Value> {
         self.one(&format!("{TRANSACTION_SELECT} WHERE t.id=?"), &[id.into()])?
@@ -168,12 +156,41 @@ impl Core {
         self.trash_transaction(id)
     }
     fn payment(&self, id: i64, day: Option<&str>) -> Result<Value> {
-        let mut row = self.require("contract_payments", id, false)?;
+        let row = self.require("contract_payments", id, false)?;
         let rows = self.all(
             "SELECT amount,date FROM transactions WHERE payment_id=? ORDER BY date DESC,id DESC",
             &[id.into()],
         )?;
         let settled = sum(&rows)?;
+        let actual_date = rows
+            .first()
+            .map(|row| row["date"].clone())
+            .unwrap_or(Value::Null);
+        self.payment_with_totals(row, settled, actual_date, day)
+    }
+    // The caller supplies date/id descending order, matching payment().
+    fn payment_settlements(
+        &self,
+        sql: &str,
+        params: &[SqlValue],
+    ) -> Result<HashMap<i64, (i128, Value)>> {
+        let mut settlements = HashMap::<i64, (i128, Value)>::new();
+        self.for_each_row(sql, params, |row| {
+            let entry = settlements
+                .entry(number(&row, "payment_id"))
+                .or_insert((0, row["date"].clone()));
+            entry.0 += stored_amount(&row["amount"])?;
+            Ok(())
+        })?;
+        Ok(settlements)
+    }
+    fn payment_with_totals(
+        &self,
+        mut row: Value,
+        settled: i128,
+        actual_date: Value,
+        day: Option<&str>,
+    ) -> Result<Value> {
         let remaining = stored_amount(&row["amount"])? - settled;
         let complete = remaining <= 0;
         let today = day.map(str::to_owned).unwrap_or_else(|| self.today());
@@ -190,13 +207,7 @@ impl Core {
         };
         row["settled_amount"] = safe_amount(settled)?;
         row["remaining_amount"] = safe_amount(remaining)?;
-        row["actual_date"] = if complete {
-            rows.first()
-                .map(|r| r["date"].clone())
-                .unwrap_or(Value::Null)
-        } else {
-            Value::Null
-        };
+        row["actual_date"] = if complete { actual_date } else { Value::Null };
         row["status"] = json!(status);
         Ok(row)
     }
@@ -257,18 +268,32 @@ impl Core {
     }
     pub(crate) fn contract_detail(&self, id: i64) -> Result<Value> {
         let mut contract = self.contract(id)?;
-        let rows = self.all(
-            "SELECT id FROM contract_payments WHERE contract_id=? ORDER BY planned_date,id",
+        let payment_rows = self.all(
+            "SELECT * FROM contract_payments WHERE contract_id=? ORDER BY planned_date,id",
             &[id.into()],
         )?;
-        let payments = rows
-            .iter()
-            .map(|row| self.payment(number(row, "id"), None))
-            .collect::<Result<Vec<_>>>()?;
         let transactions = self.all(
             &format!("{TRANSACTION_SELECT} WHERE t.contract_id=? ORDER BY t.date DESC,t.id DESC"),
             &[id.into()],
         )?;
+        // Legacy ledgers can link a payment without matching its contract_id.
+        // Keep settlement based on payment_id, independently of the displayed transactions.
+        let mut settlements = self.payment_settlements(
+            "SELECT t.payment_id,t.amount,t.date FROM transactions t
+             WHERE t.payment_id IN (SELECT id FROM contract_payments WHERE contract_id=?)
+             ORDER BY t.date DESC,t.id DESC",
+            &[id.into()],
+        )?;
+        let payments = payment_rows
+            .into_iter()
+            .map(|row| {
+                let payment_id = number(&row, "id");
+                let (settled, actual_date) = settlements
+                    .remove(&payment_id)
+                    .unwrap_or((0, Value::Null));
+                self.payment_with_totals(row, settled, actual_date, None)
+            })
+            .collect::<Result<Vec<_>>>()?;
         let (mut received, mut paid, mut receivable, mut payable) = (0i128, 0i128, 0i128, 0i128);
         for transaction in &transactions {
             let amount = stored_amount(&transaction["amount"])?;
@@ -479,17 +504,40 @@ impl Core {
         let mut query = Query::new();
         query.insert("month".into(), json!(month));
         let (clause, params) = where_transactions(&query)?;
-        let totals=self.all(&format!("SELECT t.type,t.amount FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id{clause}"),&params)?;
+        let (_, month_summary) = self.transaction_totals(
+            &format!("SELECT t.type,t.amount FROM transactions t LEFT JOIN contracts c ON c.id=t.contract_id{clause}"),
+            &params,
+        )?;
         let recent = self.all(
             &format!("{TRANSACTION_SELECT} ORDER BY t.date DESC,t.id DESC LIMIT 5"),
             &[],
         )?;
         let contracts=self.all("SELECT * FROM contracts WHERE status='active' AND end_date>=? AND end_date<=? ORDER BY end_date,id",&[day.clone().into(),add_days(&day,30).into()])?;
         let expiring=contracts.iter().map(|c|json!({"contract_id":c["id"],"contract_name":c["name"],"counterparty":c["counterparty"],"amount":c["amount"],"date":c["end_date"],"status":c["status"]})).collect::<Vec<_>>();
-        let rows=self.all("SELECT p.*,c.name AS contract_name,c.counterparty,c.project_id,c.supplier_id FROM contract_payments p JOIN contracts c ON c.id=p.contract_id WHERE c.status='active' AND p.planned_date<=? ORDER BY p.planned_date,p.id",&[add_days(&day,7).into()])?;
+        let rows = self.all(
+            "SELECT p.*,c.name AS contract_name,c.counterparty,c.project_id,c.supplier_id
+             FROM contract_payments p
+             JOIN contracts c ON c.id=p.contract_id
+             WHERE c.status='active' AND p.planned_date<=?
+             ORDER BY p.planned_date,p.id",
+            &[add_days(&day, 7).into()],
+        )?;
+        let mut settlements = self.payment_settlements(
+            "SELECT t.payment_id,t.amount,t.date
+             FROM transactions t
+             JOIN contract_payments p ON p.id=t.payment_id
+             JOIN contracts c ON c.id=p.contract_id
+             WHERE c.status='active' AND p.planned_date<=?
+             ORDER BY t.date DESC,t.id DESC",
+            &[add_days(&day, 7).into()],
+        )?;
         let (mut payable, mut receivable) = (vec![], vec![]);
         for row in rows {
-            let payment = self.payment(number(&row, "id"), Some(&day))?;
+            let payment_id = number(&row, "id");
+            let (settled, actual_date) = settlements
+                .remove(&payment_id)
+                .unwrap_or((0, Value::Null));
+            let payment = self.payment_with_totals(row.clone(), settled, actual_date, Some(&day))?;
             if number(&payment, "remaining_amount") <= 0 {
                 continue;
             }
@@ -501,7 +549,7 @@ impl Core {
             }
         }
         Ok(
-            json!({"today":day,"month":month,"summary":summary(&totals)?,"recent_transactions":recent,"reminders":{"expiring":expiring,"payable":payable,"receivable":receivable},"suppliers":self.suppliers(&Query::new())?["items"]}),
+            json!({"today":day,"month":month,"summary":month_summary,"recent_transactions":recent,"reminders":{"expiring":expiring,"payable":payable,"receivable":receivable},"suppliers":self.suppliers(&Query::new())?["items"]}),
         )
     }
 }

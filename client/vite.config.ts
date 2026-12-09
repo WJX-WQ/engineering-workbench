@@ -1,3 +1,4 @@
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
@@ -7,7 +8,7 @@ const workspaceRoot = fileURLToPath(new URL('..', import.meta.url));
 
 export default defineConfig({
   root: clientRoot,
-  plugins: [tailwindcss()],
+  plugins: [react(), tailwindcss()],
   server: {
     fs: { allow: [workspaceRoot] },
     proxy: {
