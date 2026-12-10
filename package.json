@@ -37,6 +37,7 @@
     "test:rust:desktop": "node scripts/test-rust-desktop.mjs",
     "test:rust:dialogs": "node scripts/test-rust-dialogs.mjs",
     "test:rust:portable": "node scripts/test-rust-portable.mjs",
+    "test:rust:updater": "node scripts/test-rust-updater.mjs",
     "measure:desktop": "node scripts/measure-desktop.mjs",
     "verify": "tsc -p client/tsconfig.json --noEmit && tsc -p server/tsconfig.json --noEmit && tsx --test server/test/*.test.ts tests/*.test.ts && tsc -p server/tsconfig.json && node scripts/copy-schema.mjs && vite build --config client/vite.config.ts"
   },
