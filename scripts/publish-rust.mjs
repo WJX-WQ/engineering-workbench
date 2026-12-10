@@ -86,4 +86,5 @@ const manifest = {
 writeJson(join(destination, 'release-manifest.json'), manifest);
 publishCopy(join(destination, 'release-manifest.json'), join(github, 'release-manifest.json'));
 writeFileSync(join(destination, '使用说明.txt'), '\ufeff' + readme, { flag: 'wx' });
-console.log(JSON.stringify({ destination, artifacts, githubUploadDirectory: github, githubAssets: [...githubAssets.map(item => item.file), 'release-manifest.json'], signedVersion }, null, 2));
+// Keep environment-derived output paths and filesystem records out of CI logs.
+console.log(JSON.stringify({ version: config.version, signedVersion, artifacts: [names.installer, names.portable], githubAssetCount: 7 }, null, 2));
