@@ -4,6 +4,7 @@ import { Button, EmptyState, ErrorState, LoadingState, PageHeader, Panel } from 
 import type { DesktopInfo } from '../../types/desktop';
 import { AutomaticBackupPanel } from './AutomaticBackupPanel';
 import { RemoteBackupPanel } from './RemoteBackupPanel';
+import { UpdatePanel } from './UpdatePanel';
 
 const isDesktop = () => Boolean(window.desktop?.isDesktop);
 
@@ -98,6 +99,7 @@ export function DataBackupPage() {
           {error && <p className="form-error" role="alert">{error}</p>}
         </div>
       </Panel>
+      <UpdatePanel disabled={busy !== ''}/>
       <AutomaticBackupPanel/>
       <RemoteBackupPanel/>
       <Panel title="快捷键" icon={Keyboard}>

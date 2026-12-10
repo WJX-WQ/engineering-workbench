@@ -152,7 +152,7 @@ pub(crate) struct RemoteBackups(Arc<Inner>);
 
 /// An owned (Send) guard, never a mutex guard held across await or network IO.
 /// GET observes an atomic flag rather than waiting on an ongoing remote operation.
-struct OperationGuard(Arc<Inner>);
+pub(crate) struct OperationGuard(Arc<Inner>);
 impl Drop for OperationGuard {
     fn drop(&mut self) {
         self.0.busy.store(false, Ordering::Release);
@@ -189,6 +189,9 @@ impl RemoteBackups {
             cache.loaded = true;
         }
         Ok(())
+    }
+    pub fn pause_for_update(&self) -> Result<OperationGuard> {
+        self.begin()
     }
     pub fn state(&self) -> Result<Value> {
         self.load()?;

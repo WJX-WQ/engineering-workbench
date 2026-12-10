@@ -41,6 +41,9 @@ jobs:
       - name: Frontend regression tests
         run: pnpm exec tsx --test tests/frontend-*.test.ts
 
+      - name: Release signing tests
+        run: node --test scripts/rust-release.test.mjs
+
       - name: Production build
         run: pnpm build:client
 
@@ -81,3 +84,7 @@ jobs:
       - name: Core aggregation tests
         working-directory: src-tauri
         run: cargo test -p workbench-core --locked
+
+      - name: Desktop safety and updater tests
+        working-directory: src-tauri
+        run: cargo test --bin engineering-workbench --locked

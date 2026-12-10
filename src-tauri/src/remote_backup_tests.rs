@@ -267,6 +267,10 @@ impl Fixture {
                         Err(_) => return,
                     }
                 };
+                // Accepted sockets inherit nonblocking mode on Windows.
+                stream
+                    .set_nonblocking(false)
+                    .expect("fixture connection must use blocking request reads");
                 stream
                     .set_read_timeout(Some(Duration::from_secs(5)))
                     .unwrap();
@@ -299,7 +303,10 @@ impl Fixture {
 impl Drop for Fixture {
     fn drop(&mut self) {
         if let Some(handle) = self.handle.take() {
-            handle.join().unwrap();
+            let result = handle.join();
+            if !thread::panicking() {
+                result.expect("remote backup fixture thread panicked");
+            }
         }
     }
 }

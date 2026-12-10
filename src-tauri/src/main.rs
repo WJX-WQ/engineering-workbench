@@ -9,6 +9,7 @@ mod migration;
 mod paths;
 mod remote_backup;
 mod statement_export;
+mod updater;
 mod worker;
 
 use paths::{DesktopError, Paths, Result};
@@ -27,6 +28,7 @@ struct AppState {
     automatic_backups: automatic_backup::AutomaticBackups,
     backup_scheduler: backup_scheduler::AutomaticBackupScheduler,
     remote_backups: remote_backup::RemoteBackups,
+    updates: updater::UpdateState,
 }
 fn trusted(window: &WebviewWindow) -> Result<()> {
     if window.label() != "main" {
@@ -47,6 +49,7 @@ async fn api_request(
     body: Option<Value>,
 ) -> Result<Value> {
     trusted(&window)?;
+    state.updates.ensure_running()?;
     if path.len() > 8192
         || body
             .as_ref()
@@ -142,6 +145,7 @@ async fn upload_attachment(
     request: Request<'_>,
 ) -> Result<Value> {
     trusted(&window)?;
+    state.updates.ensure_running()?;
     let kind = request
         .headers()
         .get("x-workbench-kind")
@@ -203,6 +207,7 @@ async fn create_backup(
     app: tauri::AppHandle,
 ) -> Result<Value> {
     trusted(&window)?;
+    state.updates.ensure_running()?;
     let selected = app
         .dialog()
         .file()
@@ -212,6 +217,7 @@ async fn create_backup(
         return Ok(json!({"cancelled":true}));
     };
     let destination = selected.into_path().map_err(native_error)?;
+    state.updates.ensure_running()?;
     state
         .worker
         .call(|reply| Job::Backup { destination, reply })
@@ -228,6 +234,7 @@ async fn export_supplier_statement(
     project_id: Option<i64>,
 ) -> Result<Value> {
     trusted(&window)?;
+    state.updates.ensure_running()?;
     let mut path = format!(
         "/suppliers/{supplier_id}/statement?start_date={}&end_date={}",
         percent_encoding::utf8_percent_encode(&start_date, percent_encoding::NON_ALPHANUMERIC),
@@ -269,6 +276,9 @@ async fn export_supplier_statement(
     {
         return Err(DesktopError::new(400, "请使用 .xlsx 扩展名保存对账单"));
     }
+    // A file chosen before an update must not start an export during shutdown.
+    // Share the updater admission lock until the blocking writer has completed.
+    let _export = state.updates.reserve_export()?;
     tauri::async_runtime::spawn_blocking(move || -> Result<Value> {
         use std::io::Write;
         let bytes = statement_export::workbook(&statement)?;
@@ -287,6 +297,7 @@ async fn import_backup(
     app: tauri::AppHandle,
 ) -> Result<Value> {
     trusted(&window)?;
+    state.updates.ensure_running()?;
     let selected = app
         .dialog()
         .file()
@@ -296,6 +307,7 @@ async fn import_backup(
         return Ok(json!({"cancelled":true}));
     };
     let source = selected.into_path().map_err(native_error)?;
+    state.updates.ensure_running()?;
     state
         .worker
         .call(|reply| Job::Import { source, reply })
@@ -375,6 +387,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         ))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .register_uri_scheme_protocol("workbench-upload", |context, request| {
             let response = if !matches!(request.method().as_str(), "GET" | "HEAD") {
                 Err(DesktopError::new(405, "不支持该请求方式"))
@@ -408,6 +421,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             api_request,
             upload_attachment,
             desktop_info,
+            updater::update_state,
+            updater::check_for_update,
+            updater::install_update,
+            updater::open_update_release,
+            updater::open_portable_update,
             open_data_directory,
             open_attachment,
             create_backup,
@@ -431,6 +449,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
                 automatic_backups,
                 backup_scheduler,
                 remote_backups: remote_backup::RemoteBackups::new(paths.data.clone()),
+                updates: updater::UpdateState::default(),
             });
             let config = app
                 .config()
@@ -470,6 +489,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         })
         .build(tauri::generate_context!())?;
     app.run(|app, event| {
+        if let tauri::RunEvent::WindowEvent { event: tauri::WindowEvent::CloseRequested { api, .. }, .. } = &event {
+            if let Some(state) = app.try_state::<AppState>() {
+                if state.updates.preparing_install() { api.prevent_close(); }
+            }
+        }
         if let tauri::RunEvent::Exit = event {
             if let Some(state) = app.try_state::<AppState>() {
                 state.backup_scheduler.stop();

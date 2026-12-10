@@ -4,9 +4,12 @@ import { spawnSync } from 'node:child_process';
 import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createUpdateManifest, GITHUB_REPOSITORY, releaseNames, UPDATER_TARGET, verifyUpdaterSignature } from './rust-release.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8')).version;
+const TAURI_CONFIG = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
+const VERSION = TAURI_CONFIG.version;
+const NAMES = releaseNames(VERSION);
 const IDENTITY = 'cn.engineering.workbench.rust.beta';
 const STEM = `工程工作台-Rust-${VERSION}-x64`;
 const PORTABLE_EXE = '工程工作台-Rust.exe';
@@ -124,8 +127,37 @@ try {
       assert.deepEqual(digest(join(config.release, expected.file)), expected, `${expected.file} 与发布清单不符`);
       assert.equal(readFileSync(join(config.release, `${expected.file}.sha256`), 'utf8').trim(), `${expected.sha256}  ${expected.file}`, 'SHA256 边车文件不符');
     }
-    sameNames(names(config.release), ['portable', 'release-manifest.json', '使用说明.txt', ...artifacts.flatMap(item => [item.file, `${item.file}.sha256`])], '发布目录存在缺失或额外文件');
-    return { artifacts, portableFiles: records(value.portableFiles, PAYLOAD, 'portableFiles') };
+    sameNames(names(config.release), ['portable', 'github', 'latest.json', `${STEM}-setup.exe.sig`, 'release-manifest.json', '使用说明.txt', ...artifacts.flatMap(item => [item.file, `${item.file}.sha256`])], '发布目录存在缺失或额外文件');
+    return { artifacts, portableFiles: records(value.portableFiles, PAYLOAD, 'portableFiles'), updater: value.updater, github: value.github };
+  });
+  check('GitHub 上传资产、版本绑定签名与更新清单', () => {
+    const expectedMapping = [
+      { localFile: NAMES.installer, assetFile: NAMES.githubInstaller },
+      { localFile: NAMES.installer + '.sig', assetFile: NAMES.githubSignature },
+      { localFile: NAMES.portable, assetFile: NAMES.githubPortable },
+      { localFile: 'latest.json', assetFile: 'latest.json' },
+    ];
+    assert.deepEqual(manifest.updater, { target: UPDATER_TARGET, signedVersion: VERSION, signatureFile: NAMES.installer + '.sig', manifestFile: 'latest.json' });
+    assert.equal(manifest.github?.repository, GITHUB_REPOSITORY);
+    assert.equal(manifest.github?.tag, `v${VERSION}`);
+    assert.equal(manifest.github?.uploadDirectory, 'github');
+    assert.deepEqual(manifest.github?.mapping, expectedMapping);
+    const upload = join(config.release, 'github');
+    const expectedNames = [...expectedMapping.map(item => item.assetFile), `${NAMES.githubInstaller}.sha256`, `${NAMES.githubPortable}.sha256`];
+    const assets = records(manifest.github?.assets, expectedNames, 'github.assets');
+    sameNames(names(upload), [...expectedNames, 'release-manifest.json'], 'GitHub 上传目录不完整或包含额外文件');
+    for (const expected of assets) assert.deepEqual(digest(join(upload, expected.file)), expected, `${expected.file} 与 GitHub 清单不符`);
+    for (const item of expectedMapping) assert.deepEqual(readFileSync(join(config.release, item.localFile)), readFileSync(join(upload, item.assetFile)), `${item.assetFile} 与本地成品字节不一致`);
+    assert.deepEqual(readFileSync(join(config.release, 'release-manifest.json')), readFileSync(join(upload, 'release-manifest.json')), 'GitHub 发布清单与本地清单不一致');
+    for (const file of [NAMES.githubInstaller, NAMES.githubPortable]) {
+      const actual = digest(join(upload, file));
+      assert.equal(readFileSync(join(upload, file + '.sha256'), 'utf8').trim(), `${actual.sha256}  ${file}`, 'GitHub SHA256 边车文件不符');
+    }
+    const verified = verifyUpdaterSignature(readFileSync(join(upload, NAMES.githubInstaller)), readFileSync(join(upload, NAMES.githubSignature), 'utf8'), TAURI_CONFIG.plugins?.updater?.pubkey, VERSION);
+    const latest = json(join(upload, 'latest.json'));
+    assert.equal(latest.version, VERSION);
+    assert.deepEqual(latest, createUpdateManifest({ version: VERSION, signature: verified.signature, notes: latest.notes, pubDate: latest.pub_date }), 'latest.json 版本、签名、平台或下载 URL 不匹配');
+    return { assets, signedVersion: verified.signedVersion, target: UPDATER_TARGET, url: latest.platforms[UPDATER_TARGET].url };
   });
   const portable = join(config.release, 'portable');
   const portableManifest = check('便携源清单、标记与纯净载荷', () => {

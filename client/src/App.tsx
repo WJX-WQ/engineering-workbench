@@ -7,6 +7,8 @@ import { DashboardPage } from './modules/dashboard/DashboardPage';
 import { useData } from './hooks/data';
 import { errorMessage } from './api';
 import { isTauriDesktop, windowAction, type WindowAction } from './native';
+import { UpdateActivityDialog } from './components/UpdateActivityDialog';
+import { updates } from './updates';
 
 const TransactionTrashPage = lazy(() => import('./modules/transactions/TransactionTrashPage').then((module) => ({ default: module.TransactionTrashPage })));
 const SupplierStatementPage = lazy(() => import('./modules/suppliers/SupplierStatementPage').then((module) => ({ default: module.SupplierStatementPage })));
@@ -100,7 +102,7 @@ function Layout() {
   useEffect(() => {
     const execute = (rawCommand: string) => {
       const command = typeof rawCommand === 'string' ? rawCommand : '';
-      if (!command) return;
+      if (!command || updates.blocking()) return;
       if (command.startsWith('navigate:')) {
         const destination = routeForCommand[command.slice('navigate:'.length)];
         if (destination) navigate(destination);
@@ -143,7 +145,7 @@ function Layout() {
     };
   }, [navigate, notify, refresh]);
 
-  return <div className="app-shell"><a className="skip-link" href="#main-content">跳到主要内容</a><DesktopTitlebar/><div className="app-body"><Sidebar onHelp={() => setHelpOpen(true)}/><section className="desktop-workspace"><main id="main-content" className="app-main"><Suspense fallback={<LoadingState label="正在打开工作区…"/>}><Outlet/></Suspense></main></section></div><DesktopStatusbar/>{helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}</div>;
+  return <div className="app-shell"><a className="skip-link" href="#main-content">跳到主要内容</a><DesktopTitlebar/><div className="app-body"><Sidebar onHelp={() => setHelpOpen(true)}/><section className="desktop-workspace"><main id="main-content" className="app-main"><Suspense fallback={<LoadingState label="正在打开工作区…"/>}><Outlet/></Suspense></main></section></div><DesktopStatusbar/>{helpOpen && <HelpDialog onClose={() => setHelpOpen(false)}/>}<UpdateActivityDialog/></div>;
 }
 
 function NotFoundPage() { return <><PageHeader title="页面不存在"/><Panel><EmptyState title="没有找到这个页面" description="请检查地址，或通过左侧导航返回对应工作区。" action={<Link className="btn btn-primary" to="/">返回工作台</Link>}/></Panel></>; }

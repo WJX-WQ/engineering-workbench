@@ -6,7 +6,21 @@
 
 后续开发、缺陷修复、性能优化和打包发布以 **Rust/Tauri** 为主线，沿用现有 React/TypeScript 界面。新功能直接落到 Rust 版本，不再同步开发或发布 Electron 版本。Electron 相关代码、说明及旧发布物保留为历史参考和数据迁移依据；Node/pnpm 继续用于前端构建、开发工具与必要的兼容验证。
 
-当前 Rust/Tauri 源码版本为 **2.0.0-beta.9**；上一公开发布仍为 [Rust 2.0.0-beta.8](<https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.8>)。beta.9 聚焦 SQLite 流式聚合、Tauri 上传线程与前端资源缓存优化，不宣称未经基准测试的性能百分比；本次构建及验证记录见 [beta.9 说明](<docs/releases/2.0.0-beta.9.md>)。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。beta.1、beta.8 与 Electron 内容为既有历史验收记录；上一公开功能说明见 [beta.8 发布说明](<docs/releases/2.0.0-beta.8.md>)。
+当前 Rust/Tauri 源码版本为 **2.0.0-beta.10**，新增版本显示与 GitHub 在线更新。功能与验证边界见 [beta.10 说明](<docs/releases/2.0.0-beta.10.md>)；前一轮 SQLite、上传线程与缓存优化保留在 [beta.9 说明](<docs/releases/2.0.0-beta.9.md>)。开发及交付默认使用 `pnpm rust:build` / `pnpm rust:dist`，协作约定见 [AGENTS.md](<AGENTS.md>)。下文 beta.1、beta.8 与 Electron 内容为既有历史验收记录。
+
+## beta.10 版本与在线更新
+
+在“数据与备份”中查看当前版本、打开 [GitHub 仓库](<https://github.com/WJX-WQ/engineering-workbench>) 和手动检查更新。Beta 更新从 GitHub Releases 列表发现，包含预发布版本。安装版在用户确认后下载对应的 Windows x64 安装器，校验包签名及签名绑定版本，退出并启动安装；更新前先创建完整备份并保存当前编辑内容。便携版打开对应版本的便携 ZIP 下载地址，完全退出后解压更新并保留原有 `data`。beta.9 及更早版本需要手动安装 beta.10 一次，之后才有该入口。若更新过程提示需要重启，请重新打开程序后再继续记账。
+
+安装版与便携版当前都把账本和附件保存在 **EXE 同目录的 `data` 文件夹**。安装版首次启动可校验并复制旧 Rust Beta 独立目录的数据，保留迁移源；冲突或校验失败时停止。它不会自动迁移 Electron 正式版账本。当前目录规则如下，下文 beta.1 表格仅记录历史行为：
+
+| 当前运行方式 | 账本与附件 | WebView2 缓存 |
+|---|---|---|
+| Rust 安装版 / 无便携标记的 EXE | EXE 同目录的 `data` | `%LOCALAPPDATA%\EngineeringWorkbenchRustBeta\WebView2` |
+| Rust ZIP，EXE 同目录有 `portable.flag` | EXE 同目录的 `data` | EXE 同目录的 `webview2-cache` |
+| 隔离测试，设置绝对路径 `WORKBENCH_DATA_DIR` | 指定的新建独立目录 | 该目录的同级 `.<目录名>-webview2-cache` |
+
+更新包使用 Tauri 版本绑定签名；该签名与 Windows Authenticode 代码签名不同。构建所需的环境密钥、英文 GitHub 资产、`latest.json`、校验与发布步骤见 [Rust 更新与发布](<docs/RUST-UPDATES.md>)。构建和上传步骤本身不代表在线安装流程已经完成验收。
 
 ## beta.8 新功能（2026-12-08）
 
@@ -42,7 +56,7 @@ Rust/Tauri `2.0.0-beta.1` 已完成本机隔离验收并生成安装包与便携
 
 ZIP 内程序与便携标记的字节数、SHA256 另见 [便携文件清单](<F:/EngineeringWorkbench-Releases/2.0.0-beta.1-rust/portable/portable-manifest.json>)。
 
-Rust Beta 使用独立标识 `cn.engineering.workbench.rust.beta`，不会自动读取、移动或覆盖 Electron 正式版账本：
+以下路径表保留 **beta.1 历史验收时**的布局；当前版本路径以上方“beta.10 版本与在线更新”为准。Rust Beta 使用独立标识 `cn.engineering.workbench.rust.beta`，不会自动读取、移动或覆盖 Electron 正式版账本：
 
 | 运行方式 | 账本与附件 | WebView2 缓存 |
 |---|---|---|
@@ -66,11 +80,11 @@ pnpm rust:build       # 前端类型检查、静态资源与 release EXE，不�
 $env:WORKBENCH_DATA_DIR = 'F:\EngineeringWorkbench-Rust-Checks\manual-ledger'
 & 'F:\EngineeringWorkbench-Rust-Build\target\release\engineering-workbench.exe'
 
-pnpm rust:dist        # 构建 NSIS，再发布安装包、ZIP 与 SHA256 清单
-pnpm rust:publish     # 仅发布已有 EXE 和 NSIS；目标发布目录必须不存在
+pnpm rust:dist        # 构建 NSIS 并签名，生成安装包、ZIP、SHA256 与 GitHub 更新资产
+pnpm rust:publish     # 整理已有 EXE、已签名 NSIS；目标发布目录必须不存在
 ```
 
-上述命令中的 EXE 路径为本机独立工具链默认值。普通工具链默认输出到 `src-tauri/target`，可用 `CARGO_TARGET_DIR` 指定。Rust 发布目录默认 `F:\EngineeringWorkbench-Releases\2.0.0-beta.1-rust`，可用 `WORKBENCH_RUST_RELEASE_DIR` 指定新的目录；发布脚本拒绝覆盖已存在目录。构建与发布命令不等于已完成成品验收。实际架构、备份导入规则、验证方式与未覆盖矩阵见 [Rust 迁移实施记录](<docs/RUST-MIGRATION-PLAN.md>)。
+上述命令中的 EXE 路径为本机独立工具链默认值。普通工具链默认输出到 `src-tauri/target`，可用 `CARGO_TARGET_DIR` 指定。Rust 发布目录按当前配置版本生成，beta.10 默认为 `F:\EngineeringWorkbench-Releases\2.0.0-beta.10-rust`，可用 `WORKBENCH_RUST_RELEASE_DIR` 指定新的目录；发布脚本拒绝覆盖已存在目录。`rust:dist` 需要更新签名环境与当前版本发布说明，详见 [Rust 更新与发布](<docs/RUST-UPDATES.md>)。构建与发布命令不等于已完成成品验收。实际架构、备份导入规则、验证方式与未覆盖矩阵见 [Rust 迁移实施记录](<docs/RUST-MIGRATION-PLAN.md>)。
 
 ## Electron 1.1.1 已交付桌面程序
 
@@ -206,4 +220,4 @@ Electron 1.1.1 安装版的最终发布信息、隔离安装/启动、中文路�
 - [按模块列出的代码路径](docs/SOURCE-MAP.md)
 - [实际验收记录](docs/VERIFICATION.md)
 
-当前范围为本机单用户管理。暂不含多人权限、云同步、银行对账、发票税务、合同审批、附件 OCR、自动更新；每份合同支持一个扫描件，每条流水支持一张凭证，可替换上传。
+当前范围为本机单用户管理。暂不含多人权限、云同步、银行对账、发票税务、合同审批、附件 OCR；每份合同支持一个扫描件，每条流水支持一张凭证，可替换上传。Rust beta.10 提供用户确认的 GitHub 更新入口，操作与发布要求见 [Rust 更新与发布](<docs/RUST-UPDATES.md>)。
