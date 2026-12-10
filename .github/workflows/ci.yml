@@ -72,7 +72,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Rust workspace check
-        run: pnpm rust:check
+        working-directory: src-tauri
+        run: cargo check --workspace --tests --locked
 
       - name: Core aggregation tests
         working-directory: src-tauri
