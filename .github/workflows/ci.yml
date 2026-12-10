@@ -71,6 +71,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Build frontend assets for Tauri
+        run: pnpm build:client
+
       - name: Rust workspace check
         working-directory: src-tauri
         run: cargo check --workspace --tests --locked
