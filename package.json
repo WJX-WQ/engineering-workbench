@@ -60,7 +60,7 @@
     "@types/better-sqlite3": "^7.6.13",
     "@types/express": "^5.0.5",
     "@types/multer": "^2.0.0",
-    "@types/node": "^24.10.0",
+    "@types/node": "^26.6.11",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
     "@types/supertest": "^6.0.3",
