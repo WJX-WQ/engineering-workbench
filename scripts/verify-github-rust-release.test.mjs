@@ -176,23 +176,23 @@ test('rejects an extra local asset before querying GitHub', async () => {
   assert.equal(called, false);
 });
 
-test('rejects a manifest or asset replaced between its path check and file open', async () => {
+test('rejects a manifest or asset replaced after its file handle is opened', async () => {
   for (const targetKind of ['manifest', 'asset']) {
     const local = fixture();
     const target = targetKind === 'manifest'
       ? join(local.root, 'release-manifest.json')
       : join(local.github, expectedGithubAssets(VERSION)[0]);
-    const originalOpen = fs.openSync;
+    const originalLstat = fs.lstatSync;
     let swapped = false;
     let called = false;
-    fs.openSync = function (path, ...args) {
+    fs.lstatSync = function (path, ...args) {
       if (String(path) === target && !swapped) {
         swapped = true;
-        // Keep the original file alive so the replacement cannot reuse its inode.
+        // Keep the opened original alive while replacing its directory entry.
         renameSync(target, `${target}.original`);
         writeFileSync(target, 'replacement that must not be trusted');
       }
-      return originalOpen(path, ...args);
+      return originalLstat(path, ...args);
     };
     syncBuiltinESMExports();
     try {
@@ -201,9 +201,44 @@ test('rejects a manifest or asset replaced between its path check and file open'
       assert.equal(swapped, true);
       assert.equal(called, false);
     } finally {
-      fs.openSync = originalOpen;
+      fs.lstatSync = originalLstat;
       syncBuiltinESMExports();
     }
+  }
+});
+
+test('rejects distinct 64-bit file IDs that would compare equal as Numbers', async () => {
+  const local = fixture();
+  const target = join(local.root, 'release-manifest.json');
+  const originalLstat = fs.lstatSync;
+  const originalFstat = fs.fstatSync;
+  const openedId = 9007199254740992n;
+  const replacedId = openedId + 1n;
+  assert.equal(Number(openedId), Number(replacedId));
+  let called = false;
+  fs.fstatSync = function (fd, options) {
+    assert.equal(options?.bigint, true, '句柄文件身份必须保留 64 位精度');
+    const metadata = originalFstat(fd, options);
+    metadata.ino = openedId;
+    return metadata;
+  };
+  fs.lstatSync = function (path, options) {
+    const metadata = originalLstat(path, options);
+    if (String(path) === target) {
+      assert.equal(options?.bigint, true, '路径文件身份必须保留 64 位精度');
+      metadata.ino = replacedId;
+    }
+    return metadata;
+  };
+  syncBuiltinESMExports();
+  try {
+    const fetchImpl = async () => { called = true; throw new Error('must not be called'); };
+    await assert.rejects(verifyGithubRelease({ ...baseArgs(local), fetchImpl }), /必须是普通文件/);
+    assert.equal(called, false);
+  } finally {
+    fs.lstatSync = originalLstat;
+    fs.fstatSync = originalFstat;
+    syncBuiltinESMExports();
   }
 });
 

@@ -22,11 +22,11 @@ export function expectedGithubAssets(version) {
 }
 
 function readRegularFile(path, message) {
-  const metadata = lstatSync(path);
-  assert.ok(metadata.isFile() && !metadata.isSymbolicLink(), message);
   const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
-    const opened = fstatSync(fd);
+    const opened = fstatSync(fd, { bigint: true });
+    const metadata = lstatSync(path, { bigint: true });
+    assert.ok(metadata.isFile() && !metadata.isSymbolicLink(), message);
     assert.ok(opened.isFile() && opened.dev === metadata.dev && opened.ino === metadata.ino, message);
     return readFileSync(fd);
   } finally {
