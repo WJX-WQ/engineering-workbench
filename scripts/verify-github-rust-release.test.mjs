@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { mkdtempSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { afterEach } from 'node:test';
@@ -173,6 +174,37 @@ test('rejects an extra local asset before querying GitHub', async () => {
   const fetchImpl = async () => { called = true; throw new Error('must not be called'); };
   await assert.rejects(verifyGithubRelease({ ...baseArgs(local), fetchImpl }), /恰好包含七项/);
   assert.equal(called, false);
+});
+
+test('rejects a manifest or asset replaced between its path check and file open', async () => {
+  for (const targetKind of ['manifest', 'asset']) {
+    const local = fixture();
+    const target = targetKind === 'manifest'
+      ? join(local.root, 'release-manifest.json')
+      : join(local.github, expectedGithubAssets(VERSION)[0]);
+    const originalOpen = fs.openSync;
+    let swapped = false;
+    let called = false;
+    fs.openSync = function (path, ...args) {
+      if (String(path) === target && !swapped) {
+        swapped = true;
+        // Keep the original file alive so the replacement cannot reuse its inode.
+        renameSync(target, `${target}.original`);
+        writeFileSync(target, 'replacement that must not be trusted');
+      }
+      return originalOpen(path, ...args);
+    };
+    syncBuiltinESMExports();
+    try {
+      const fetchImpl = async () => { called = true; throw new Error('must not be called'); };
+      await assert.rejects(verifyGithubRelease({ ...baseArgs(local), fetchImpl }), /必须是普通文件/);
+      assert.equal(swapped, true);
+      assert.equal(called, false);
+    } finally {
+      fs.openSync = originalOpen;
+      syncBuiltinESMExports();
+    }
+  }
 });
 
 test('rejects a tag that differs from the checked-out Tauri version', async () => {

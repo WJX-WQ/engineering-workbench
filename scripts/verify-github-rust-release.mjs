@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GITHUB_REPOSITORY, releaseNames } from './rust-release.mjs';
@@ -21,10 +21,21 @@ export function expectedGithubAssets(version) {
   ].sort();
 }
 
-function fileRecord(path) {
+function readRegularFile(path, message) {
   const metadata = lstatSync(path);
-  assert.ok(metadata.isFile() && !metadata.isSymbolicLink(), `发布资产必须是普通文件：${basename(path)}`);
-  const bytes = readFileSync(path);
+  assert.ok(metadata.isFile() && !metadata.isSymbolicLink(), message);
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+  try {
+    const opened = fstatSync(fd);
+    assert.ok(opened.isFile() && opened.dev === metadata.dev && opened.ino === metadata.ino, message);
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+function fileRecord(path) {
+  const bytes = readRegularFile(path, `发布资产必须是普通文件：${basename(path)}`);
   return {
     name: basename(path),
     size: bytes.length,
@@ -39,9 +50,8 @@ function localAssets(releaseDirectory, version) {
   const rootStat = lstatSync(root);
   assert.ok(rootStat.isDirectory() && !rootStat.isSymbolicLink(), '--release 解析后必须是普通目录');
   const manifestPath = join(root, 'release-manifest.json');
-  const manifestStat = lstatSync(manifestPath);
-  assert.ok(manifestStat.isFile() && !manifestStat.isSymbolicLink(), '本地发布清单必须是普通文件');
-  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+  const manifestBytes = readRegularFile(manifestPath, '本地发布清单必须是普通文件');
+  const manifest = JSON.parse(manifestBytes.toString('utf8').replace(/^\uFEFF/, ''));
   assert.equal(manifest.format, 'engineering-workbench-rust-release', '本地发布清单格式错误');
   assert.equal(manifest.version, version, '本地发布清单版本不匹配');
   assert.equal(manifest.github?.repository, GITHUB_REPOSITORY, '本地发布清单仓库不匹配');
