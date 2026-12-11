@@ -41,8 +41,8 @@ jobs:
       - name: Frontend regression tests
         run: pnpm exec tsx --test tests/frontend-*.test.ts
 
-      - name: Release signing tests
-        run: node --test scripts/rust-release.test.mjs
+      - name: Release signing and asset verification tests
+        run: pnpm test:rust:release
 
       - name: Production build
         run: pnpm build:client

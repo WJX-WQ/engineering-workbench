@@ -57,10 +57,12 @@ test('updater manifest uses the version-specific signed installer and RFC3339 da
 });
 
 test('only bundling environment carries signing credentials; inputs are not mutated', () => {
-  const base = { Path: 'tools', CI: 'true', TAURI_SIGNING_PRIVATE_KEY: 'in-memory-placeholder', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'placeholder-password', TAURI_PRIVATE_KEY: 'deprecated' };
+  const base = { Path: 'tools', CI: 'true', TAURI_SIGNING_PRIVATE_KEY: 'in-memory-placeholder', TAURI_SIGNING_PRIVATE_KEY_PASSWORD: 'placeholder-password', TAURI_PRIVATE_KEY: 'deprecated', WORKBENCH_WINDOWS_PFX_BASE64: 'pfx-placeholder', WORKBENCH_WINDOWS_PFX_PASSWORD: 'pfx-password-placeholder' };
   const signing = releaseSigningEnvironment(base);
   assert.equal(signing.TAURI_SIGNING_PRIVATE_KEY, base.TAURI_SIGNING_PRIVATE_KEY);
   assert.equal(signing.TAURI_SIGNING_PRIVATE_KEY_PASSWORD, base.TAURI_SIGNING_PRIVATE_KEY_PASSWORD);
+  assert.equal(signing.WORKBENCH_WINDOWS_PFX_BASE64, undefined);
+  assert.equal(signing.WORKBENCH_WINDOWS_PFX_PASSWORD, undefined);
   assert.equal(signing.TAURI_PRIVATE_KEY, undefined);
   assert.deepEqual(withoutSigningSecrets(base), { Path: 'tools', CI: 'true' });
   assert.equal(base.TAURI_PRIVATE_KEY, 'deprecated');

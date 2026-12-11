@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "product": "engineering-workbench Rust/Tauri beta.11",
+  "matrixStatus": "pending",
+  "acceptanceComplete": false,
+  "releaseGateSatisfied": false,
+  "statusPolicy": {
+    "allowed": ["pending", "blocked", "failed", "passed"],
+    "pendingMeans": "Not executed or missing complete, reviewable evidence.",
+    "blockedMeans": "A concrete safety, isolation, artifact, or environment constraint prevents execution.",
+    "passedRequires": "The complete Windows/WebView2 acceptance procedure and evidence described in docs/RUST-WINDOWS-ACCEPTANCE.md.",
+    "environmentProbeCanSetPassed": false,
+    "unrunScenariosMustNotBeReportedAsPassed": true
+  },
+  "baseline": {
+    "source": "Read-only Windows environment probe and copied-EXE partial preflight; neither is a full acceptance run.",
+    "hostOs": "Windows 10 Pro x64, build 19045",
+    "hostWebView2": "detected, version 158.0.4370.61; absence not confirmed",
+    "currentWindowsUserIsAdministrator": true,
+    "localVirtualization": {
+      "windowsSandboxExecutablePresent": false,
+      "windowsSandboxOptionalFeatureState": "Disabled",
+      "hyperVOptionalFeatureState": "Disabled",
+      "hypervisorPresent": false,
+      "firmwareVirtualizationEnabled": true,
+      "featuresChanged": false
+    },
+    "currentWindowsUserProductRegistration": {
+      "present": true,
+      "version": "2.0.0-beta.10",
+      "installLocation": "F:\\工程工作台"
+    },
+    "hostUserInstallerExecution": {
+      "status": "blocked",
+      "reason": "A real NSIS install/update/uninstall can alter this user's HKCU product registration and Start Menu shortcuts even when /D selects another directory. This Windows user already has beta.10 registration and is an administrator; the read-only probe found Windows Sandbox and Hyper-V disabled with no hypervisor. Do not enable host features or run installers here. Use an externally provisioned clean disposable VM, or provision a separate standard Windows user/profile/HKCU/Start Menu under an explicitly approved isolated test plan.",
+      "probeNetworkReachability": "not-probed"
+    },
+    "interpretation": "Host OS and installed WebView2 observations do not establish that Windows 10 clean-image, missing-runtime, online, offline, permission, low-disk, Unicode-path, install, or upgrade cases passed."
+  },
+  "partialEvidence": [
+    {
+      "id": "win10-beta10-updater-discovery-preflight",
+      "outcome": "passed-partial-preflight-only",
+      "startedAt": "2026-12-10T18:02:38.877Z",
+      "sourceVersion": "2.0.0-beta.10",
+      "sourceExeSha256": "3297c5b0ec9598029e1afeea8d8faedc9b6384a7aaf917ca01e684e42f0fc688",
+      "expectedUpdate": "none",
+      "observed": {
+        "liveGitHubCandidate": null,
+        "isolatedInstallerRejectionStatus": 409,
+        "portableInstallerRejectionStatus": 400,
+        "syntheticUpdaterUi": "passed",
+        "originalExeSha256Unchanged": true,
+        "realInstallerExecuted": false
+      },
+      "evidence": "%TEMP%\\engineering-workbench-beta11-updater-preflight-final-20261211\\run-LXp8iD\\evidence.json",
+      "scopeLimit": "This exercised a copied beta.10 EXE with fresh isolated data and native GitHub no-update discovery; it did not test beta.11 publication/signature, download, NSIS, an actual upgrade, a clean VM, Windows 11, missing WebView2, offline, permissions, low disk, or Chinese-path installation.",
+      "acceptanceScenarioStatusChanges": []
+    },
+    {
+      "id": "beta11-local-unsigned-build-and-regression",
+      "outcome": "passed-local-candidate-preflight-only",
+      "candidateVersion": "2.0.0-beta.11",
+      "businessSchemaVersion": 4,
+      "artifact": {
+        "path": "F:\\EngineeringWorkbench-Rust-Build\\target\\release\\engineering-workbench.exe",
+        "bytes": 18907648,
+        "sha256": "753fd7f62b1f5e1eaf5ecf8bc70dd12ad045292f28edaf18f3f250889bc08e43",
+        "authenticodeStatus": "NotSigned"
+      },
+      "observed": {
+        "rustWorkspaceTests": { "passed": 131, "failed": 0, "ignored": 2, "serial": true },
+        "releaseAndSigningTests": { "passed": 20, "failed": 0 },
+        "installerCreated": false,
+        "portableZipCreated": false,
+        "realUpdateExecuted": false,
+        "schemaSourceDiff": "none"
+      },
+      "evidence": "%TEMP%\\engineering-workbench-beta11-build-preflight-20261211\\run-27d38487\\evidence.json",
+      "scopeLimit": "The local release-profile EXE is unsigned and was built without bundling. This is not a signed installer/portable package, public GitHub Release, real beta.10-to-beta.11 update, or Windows acceptance result.",
+      "acceptanceScenarioStatusChanges": []
+    }
+  ],
+  "githubPublicationPreflight": {
+    "latestPublicReleaseTag": "v2.0.0-beta.10",
+    "beta10PublicReleaseExists": true,
+    "beta11PublicReleaseExists": false,
+    "publicDefaultBranchWorkflows": ["CI", "CodeQL", "Dependabot Updates"],
+    "rustReleaseWorkflowVisibleOnDefaultBranch": false,
+    "publicRepoTopics": ["ledger", "project-management", "rust", "sqlite", "tauri", "typescript", "windows"],
+    "localGitHubCliInstalled": false,
+    "portableGitHubCliVerified": { "version": "2.107.0", "verification": "official GitHub release asset size and SHA-256", "systemInstallOrPathChanges": false },
+    "authenticatedSettingsAccess": "verified_owner_admin_via_existing_git_credential_manager",
+    "browserInspectionAttempt": "autoglm command unavailable; subsequent authenticated GitHub API inspection succeeded without browser automation",
+    "remoteChangesMade": true,
+    "branchProtectionState": "verified: main requires strict Frontend checks and Rust checks; admins enforced; stale reviews dismissed; force-push/deletion disabled",
+    "releaseEnvironment": {
+      "name": "rust-release",
+      "requiredReviewer": "WJX-WQ",
+      "administratorBypassAllowed": false,
+      "allowedDeploymentRefs": ["branch:main", "tag:v2.*"],
+      "updaterKeySecret": "TAURI_SIGNING_PRIVATE_KEY",
+      "updaterKeyCompatibility": "original key signed an isolated random challenge; current embedded updater public key verified the signature and beta.11 version binding",
+      "updaterKeyPasswordRequired": false,
+      "authenticodeSecretsConfigured": false,
+      "missingConfiguration": ["WORKBENCH_WINDOWS_PFX_BASE64", "WORKBENCH_WINDOWS_PFX_PASSWORD", "WORKBENCH_WINDOWS_PUBLISHER_SHA256"],
+      "timestampUrl": "http://timestamp.digicert.com",
+      "evidence": ["%TEMP%\\engineering-workbench-github-admin-v049d4ho\\environment-configured.json", "%TEMP%\\engineering-workbench-github-admin-v049d4ho\\updater-secret-provisioned.json"]
+    },
+    "releaseTagProtection": "active v2.* tag update/deletion ruleset with no bypass actors",
+    "securitySettings": "verified: secret scanning, push protection, Dependabot security updates and vulnerability alerts enabled",
+    "actionsSecurity": "verified: default token read-only and Actions cannot approve pull-request reviews",
+    "beta10PublicBaseline": {
+      "releaseId": 476308461,
+      "releaseUrl": "https://github.com/WJX-WQ/engineering-workbench/releases/tag/v2.0.0-beta.10",
+      "publishedAt": "2026-12-10T09:16:17Z",
+      "prerelease": true,
+      "assetCount": 7,
+      "installer": {
+        "name": "engineering-workbench-rust-2.0.0-beta.10-windows-x64-setup.exe",
+        "bytes": 4885031,
+        "sha256": "523128ee9bd003e7e77164f387fba7c6b195267f6873ac63eb2da77364bb2906"
+      },
+      "portableZip": {
+        "name": "engineering-workbench-rust-2.0.0-beta.10-windows-x64-portable.zip",
+        "bytes": 6631028,
+        "sha256": "b950f18f9f9c7f930c02ea8aaafd1f3a2bddd076516be567384b1777c91959b5"
+      },
+      "tauriUpdaterSignature": {
+        "valid": true,
+        "signedVersion": "2.0.0-beta.10",
+        "verifiedWithCurrentBeta11PublicKey": true,
+        "method": "scripts/rust-release.mjs::verifyUpdaterSignature",
+        "installerExecution": false
+      },
+      "localByteMatches": ["installer", "installer Tauri signature", "portable ZIP", "latest.json", "release-manifest.json"],
+      "localDirectory": "F:\\EngineeringWorkbench-Releases\\2.0.0-beta.10-rust",
+      "installerAuthenticodeStatus": "NotSigned",
+      "evidence": "%TEMP%\\engineering-workbench-beta10-public-baseline-20261211\\run-387e3761\\evidence.json",
+      "executed": false
+    },
+    "meaning": "The public beta.10 prerelease and its seven assets are available; five local artifact/metadata files match GitHub asset digests, and its Tauri updater signature verifies with the current beta.11 public key. Authenticated repository-admin inspection confirmed main protection, Topics and security settings. This session created the reviewed rust-release Environment, deployment policies and v2.* tag update/deletion ruleset, then uploaded the original updater key after an isolated proof of ownership. Authenticode PFX/password/publisher pin are still missing. Authenticated release listing currently contains five prereleases and no beta.11 draft or public Release; the release workflow is not on main yet. Real install/upgrade acceptance still requires signed beta.11 assets and disposable Windows 10/11 VMs.",
+    "sources": [
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/tags/v2.0.0-beta.10",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/476308461/assets?per_page=100",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/tags/v2.0.0-beta.11",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/actions/workflows?per_page=100",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench",
+      "https://raw.githubusercontent.com/WJX-WQ/engineering-workbench/main/.github/workflows/rust-release.yml"
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "win10-runtime-present-install-online",
+      "os": "Windows 10 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Fresh current-user NSIS install and first launch with an existing WebView2 Runtime.",
+      "status": "pending",
+      "requiredIsolation": "Fresh disposable VM snapshot and new standard Windows user with no existing product registration or ledger.",
+      "evidence": null
+    },
+    {
+      "id": "win10-runtime-present-update-online",
+      "os": "Windows 10 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Real beta.10-to-beta.11 signed in-app install update and isolated-ledger preservation.",
+      "status": "pending",
+      "requiredIsolation": "Fresh disposable VM or dedicated clean standard-user profile; real beta.11 public Release and same trusted updater public key.",
+      "evidence": null
+    },
+    {
+      "id": "win10-runtime-missing-online",
+      "os": "Windows 10 x64",
+      "webview2": "missing-confirmed-before-install",
+      "network": "online",
+      "purpose": "Verify NSIS downloadBootstrapper installs the official Runtime and the application starts as a standard user.",
+      "status": "pending",
+      "requiredIsolation": "Fresh VM image with trusted provenance that lacks WebView2, corroborated by image inventory and read-only checks of standard registry/install locations; the probe alone cannot prove absence. Do not manufacture absence by uninstalling from a used host.",
+      "evidence": null
+    },
+    {
+      "id": "win10-runtime-missing-offline",
+      "os": "Windows 10 x64",
+      "webview2": "missing-confirmed-before-install",
+      "network": "offline",
+      "purpose": "Verify safe, understandable installer failure when downloadBootstrapper cannot reach the network; no successful install is expected for this configuration.",
+      "status": "pending",
+      "requiredIsolation": "Separate disposable VM snapshot from a trusted image known to lack WebView2, corroborated by image inventory and read-only standard-location checks; disconnected virtual NIC and read-only artifact media. The probe alone cannot confirm absence.",
+      "evidence": null
+    },
+    {
+      "id": "win11-runtime-present-install-online",
+      "os": "Windows 11 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Fresh current-user NSIS install and first launch with an existing WebView2 Runtime.",
+      "status": "pending",
+      "requiredIsolation": "Fresh Windows 11 disposable VM snapshot and new standard user with no existing product registration or ledger.",
+      "evidence": null
+    },
+    {
+      "id": "win11-runtime-present-update-online",
+      "os": "Windows 11 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Real beta.10-to-beta.11 signed in-app install update and isolated-ledger preservation.",
+      "status": "pending",
+      "requiredIsolation": "Fresh Windows 11 disposable VM or dedicated clean standard-user profile; real beta.11 public Release and same trusted updater public key.",
+      "evidence": null
+    },
+    {
+      "id": "win11-runtime-missing-online",
+      "os": "Windows 11 x64",
+      "webview2": "missing-confirmed-before-install",
+      "network": "online",
+      "purpose": "Verify NSIS downloadBootstrapper installs the official Runtime and the application starts as a standard user.",
+      "status": "pending",
+      "requiredIsolation": "Fresh VM image that does not contain WebView2; do not uninstall or delete the Runtime to manufacture absence.",
+      "evidence": null
+    },
+    {
+      "id": "win11-runtime-missing-offline",
+      "os": "Windows 11 x64",
+      "webview2": "missing-confirmed-before-install",
+      "network": "offline",
+      "purpose": "Verify safe installer failure without network access; this downloadBootstrapper configuration is not an offline Runtime installer.",
+      "status": "pending",
+      "requiredIsolation": "Separate disposable Windows 11 VM snapshot from a trusted image known to lack WebView2, corroborated by image inventory and read-only standard-location checks; disconnected virtual NIC and read-only artifact media. The probe alone cannot confirm absence.",
+      "evidence": null
+    },
+    {
+      "id": "win10-standard-user-and-protected-path",
+      "os": "Windows 10 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Current-user install, update and safe failure under denied/protected target-path permissions.",
+      "status": "pending",
+      "requiredIsolation": "Disposable VM, standard account, isolated target directories; no host ACL or policy changes.",
+      "evidence": null
+    },
+    {
+      "id": "win11-standard-user-and-protected-path",
+      "os": "Windows 11 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Current-user install, update and safe failure under denied/protected target-path permissions.",
+      "status": "pending",
+      "requiredIsolation": "Disposable VM, standard account, isolated target directories; no host ACL or policy changes.",
+      "evidence": null
+    },
+    {
+      "id": "win10-low-disk-recovery",
+      "os": "Windows 10 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Controlled virtual-disk capacity exhaustion at install/download/upgrade boundaries; verify clean failure and old isolated data recovery.",
+      "status": "pending",
+      "requiredIsolation": "Disposable VM with small virtual disk and restorable snapshot; never fill a host volume.",
+      "evidence": null
+    },
+    {
+      "id": "win11-low-disk-recovery",
+      "os": "Windows 11 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Controlled virtual-disk capacity exhaustion at install/download/upgrade boundaries; verify clean failure and old isolated data recovery.",
+      "status": "pending",
+      "requiredIsolation": "Disposable Windows 11 VM with small virtual disk and restorable snapshot; never fill a host volume.",
+      "evidence": null
+    },
+    {
+      "id": "win10-chinese-and-space-paths",
+      "os": "Windows 10 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Installed and portable launch, writes, update/restart and data persistence under Chinese paths and spaces.",
+      "status": "pending",
+      "requiredIsolation": "Disposable VM and synthetic isolated ledger; do not reuse existing delivery or user data.",
+      "evidence": null
+    },
+    {
+      "id": "win11-chinese-and-space-paths",
+      "os": "Windows 11 x64",
+      "webview2": "present",
+      "network": "online",
+      "purpose": "Installed and portable launch, writes, update/restart and data persistence under Chinese paths and spaces.",
+      "status": "pending",
+      "requiredIsolation": "Disposable Windows 11 VM and synthetic isolated ledger; do not reuse existing delivery or user data.",
+      "evidence": null
+    }
+  ],
+  "requiredSubevidence": {
+    "portableRuntimeMissing": {
+      "scenarioIds": ["win10-runtime-missing-online", "win10-runtime-missing-offline", "win11-runtime-missing-online", "win11-runtime-missing-offline"],
+      "status": "pending",
+      "evidence": null,
+      "passedRequires": "On each fresh missing-WebView2 snapshot, before running any NSIS bootstrapper, independently test the signed beta.11 portable ZIP online and offline. Record safe startup failure, understandable recovery guidance, original package/data integrity and no unexpected installer execution. NSIS results cannot replace portable evidence."
+    },
+    "portableBeta10To11Replacement": {
+      "scenarioIds": ["win10-chinese-and-space-paths", "win11-chinese-and-space-paths"],
+      "status": "pending",
+      "evidence": null,
+      "passedRequires": "Create a synthetic beta.10 portable ledger and attachments; download the real beta.11 ZIP through the application, close it, replace only program files while preserving data and update-backups, and restart twice. Record versions, package/file hashes, database health/logical records and attachment hashes. A same-version directory-move test does not satisfy this upgrade."
+    },
+    "independentTimestampAlgorithms": {
+      "status": "pending",
+      "evidence": null,
+      "passedRequires": "Retain actual production signing logs with /fd SHA256 /tr and /td SHA256 plus independently reviewable signature-structure evidence of RFC3161 and both SHA-256 digest algorithms. timestamped=true alone is insufficient."
+    }
+  },
+  "explicitlyNotClaimed": [
+    "A local Windows 10 host with WebView2 is not a clean-machine result.",
+    "A UI-mocked updater test is not a real signed installation or update.",
+    "A probe, package build, static inspection, or VM feature query is not an acceptance pass.",
+    "No scenario in this file has passed; each remains pending unless a specific host-user safety block is recorded above."
+  ],
+  "procedure": "docs/RUST-WINDOWS-ACCEPTANCE.md"
+}

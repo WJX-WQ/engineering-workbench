@@ -6,7 +6,8 @@ import { isAbsolute } from 'node:path';
 export const GITHUB_REPOSITORY = 'WJX-WQ/engineering-workbench';
 export const UPDATER_TARGET = 'windows-x86_64';
 export const LOCAL_SIGNING_KEY = 'F:/EngineeringWorkbench-Secrets/engineering-workbench-updater.key';
-const SIGNING_VARIABLES = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'TAURI_PRIVATE_KEY', 'TAURI_PRIVATE_KEY_PATH', 'TAURI_KEY_PASSWORD'];
+const SIGNING_VARIABLES = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'TAURI_PRIVATE_KEY', 'TAURI_PRIVATE_KEY_PATH', 'TAURI_KEY_PASSWORD', 'WORKBENCH_WINDOWS_PFX_BASE64', 'WORKBENCH_WINDOWS_PFX_PASSWORD'];
+const TAURI_SIGNING_VARIABLES = ['TAURI_SIGNING_PRIVATE_KEY', 'TAURI_SIGNING_PRIVATE_KEY_PATH', 'TAURI_SIGNING_PRIVATE_KEY_PASSWORD', 'TAURI_PRIVATE_KEY', 'TAURI_PRIVATE_KEY_PATH', 'TAURI_KEY_PASSWORD'];
 
 export function releaseVersion(value) {
   assert.ok(typeof value === 'string' && value.length <= 128, '发布版本无效');
@@ -41,7 +42,7 @@ export function withoutSigningSecrets(base) {
 /** Only Tauri bundling receives the signing environment. Key contents are never read here. */
 export function releaseSigningEnvironment(base, { allowLocalFallback = false, fallbackPath = LOCAL_SIGNING_KEY } = {}) {
   const env = withoutSigningSecrets(base);
-  for (const [name, value] of Object.entries(base)) if (SIGNING_VARIABLES.includes(name.toUpperCase())) env[name.toUpperCase()] = value;
+  for (const [name, value] of Object.entries(base)) if (TAURI_SIGNING_VARIABLES.includes(name.toUpperCase())) env[name.toUpperCase()] = value;
   const key = env.TAURI_SIGNING_PRIVATE_KEY;
   const keyPath = env.TAURI_SIGNING_PRIVATE_KEY_PATH;
   assert.ok(!(key && keyPath), '请只设置 TAURI_SIGNING_PRIVATE_KEY 或 TAURI_SIGNING_PRIVATE_KEY_PATH 之一');

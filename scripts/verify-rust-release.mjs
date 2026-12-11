@@ -5,6 +5,7 @@ import { closeSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, r
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createUpdateManifest, GITHUB_REPOSITORY, releaseNames, UPDATER_TARGET, verifyUpdaterSignature } from './rust-release.mjs';
+import { compareBundlePayloads } from './windows-signing.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TAURI_CONFIG = JSON.parse(readFileSync(join(ROOT, 'src-tauri', 'tauri.conf.json'), 'utf8'));
@@ -14,14 +15,15 @@ const IDENTITY = 'cn.engineering.workbench.rust.beta';
 const STEM = `工程工作台-Rust-${VERSION}-x64`;
 const PORTABLE_EXE = '工程工作台-Rust.exe';
 const PAYLOAD = [PORTABLE_EXE, 'portable.flag', '使用说明.txt'];
-const HELP = `离线校验 Rust Beta 发布，不启动应用、不安装、不写注册表。\n\n用法：node scripts/verify-rust-release.mjs --release ABSOLUTE_DIRECTORY\n\n校验当前配置版本 ${VERSION}；新建 test-results/rust-release/verify-* 保存解包文件、工具日志和 report.json。\n发布目录仅被读取。所用 7-Zip EXE/DLL 复制到证据目录，不修改 vendor 或已有发布。\n`;
+const HELP = `离线校验 Rust Beta 发布，不启动应用、不安装、不写注册表。\n\n用法：node scripts/verify-rust-release.mjs --release ABSOLUTE_DIRECTORY [--require-authenticode]\n\n校验当前配置版本 ${VERSION}；新建 test-results/rust-release/verify-* 保存解包文件、工具日志和 report.json。\n发布目录仅被读取。所用 7-Zip EXE/DLL 复制到证据目录，不修改 vendor 或已有发布。\n--require-authenticode 要求安装器和便携 EXE 具有有效 SHA-256 Authenticode、时间戳、代码签名 EKU 和匹配的发布者证书指纹（WORKBENCH_WINDOWS_PUBLISHER_SHA256）。\n`;
 
 function options(args) {
   if (args.length === 1 && args[0] === '--help') return { help: true };
-  assert.equal(args.length, 2, HELP);
+  assert.ok(args.length === 2 || args.length === 3, HELP);
   assert.equal(args[0], '--release', HELP);
   assert.ok(isAbsolute(args[1]), '--release 必须是绝对路径');
-  return { release: realpathSync(args[1]) };
+  assert.ok(args.length === 2 || args[2] === '--require-authenticode', HELP);
+  return { release: realpathSync(args[1]), requireAuthenticode: args[2] === '--require-authenticode' };
 }
 function json(path) { return JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')); }
 function digest(path) {
@@ -79,7 +81,7 @@ const parent = join(ROOT, 'test-results', 'rust-release');
 mkdirSync(parent, { recursive: true });
 const evidence = mkdtempSync(join(parent, 'verify-'));
 const reportPath = join(evidence, 'report.json');
-const report = { format: 'engineering-workbench-rust-release-verification', expectedVersion: VERSION, release: config.release, evidence, startedAt: new Date().toISOString(), mode: 'offline-no-install-no-app-launch', checks: [], ok: false };
+const report = { format: 'engineering-workbench-rust-release-verification', expectedVersion: VERSION, release: config.release, evidence, startedAt: new Date().toISOString(), mode: 'offline-no-install-no-app-launch', requireAuthenticode: config.requireAuthenticode, checks: [], ok: false };
 function save() { writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n'); }
 function check(name, action) {
   const entry = { name, status: 'running' }; report.checks.push(entry); save();
@@ -95,6 +97,17 @@ function run(command, args, label) {
   if (result.error) throw result.error;
   assert.equal(result.status, 0, `${label} 返回 ${result.status}；查看 ${stdout} / ${stderr}`);
   return { stdout, stderr, exitCode: result.status };
+}
+function verifyAuthenticode(path, label) {
+  const pin = process.env.WORKBENCH_WINDOWS_PUBLISHER_SHA256?.trim().toUpperCase();
+  assert.match(pin ?? '', /^[A-F0-9]{64}$/, '--require-authenticode 需要 WORKBENCH_WINDOWS_PUBLISHER_SHA256（证书 DER SHA-256）');
+  const logs = run('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(ROOT, 'scripts', 'check-rust-authenticode.ps1'), '-InputFile', path, '-RequireValid', '-ExpectedPublisherSha256', pin], `authenticode-${label}`);
+  const value = JSON.parse(readFileSync(logs.stdout, 'utf8').replace(/^\uFEFF/, ''));
+  assert.equal(value.valid, true, `${label} Authenticode 无效`);
+  assert.equal(value.publisherSha256, pin, `${label} 发布者证书指纹不匹配`);
+  assert.equal(value.codeSigningEku, true, `${label} 缺少代码签名 EKU`);
+  assert.equal(value.timestamped, true, `${label} 缺少 RFC3161 时间戳`);
+  return { file: value.file, publisherSha256: value.publisherSha256, timestamped: value.timestamped, codeSigningEku: value.codeSigningEku, signToolExitCode: value.signToolExitCode };
 }
 function archiveEntries(tool, archive, label) {
   const log = run(tool, ['l', '-slt', '-sccUTF-8', archive], `${label}-list`);
@@ -208,17 +221,8 @@ try {
   });
   check('安装与便携 EXE 仅有 Tauri UNK→NSS 三字节差异', () => {
     const source = readFileSync(join(portable, PORTABLE_EXE)), target = readFileSync(installedExe.executable);
-    assert.equal(target.length, source.length, '安装与便携 EXE 长度不同');
-    const offsets = [];
-    for (let i = 0; i < source.length; i++) if (source[i] !== target[i]) { offsets.push(i); assert.ok(offsets.length <= 3, 'EXE 存在超过三字节的差异'); }
-    assert.equal(offsets.length, 3, 'EXE 差异不是三字节');
-    assert.deepEqual(offsets, [offsets[0], offsets[0] + 1, offsets[0] + 2], 'EXE 差异不连续');
-    const prefix = Buffer.from('__TAURI_BUNDLE_TYPE_VAR_');
-    const markerOffset = offsets[0] - prefix.length;
-    assert.ok(markerOffset >= 0);
-    assert.equal(source.subarray(markerOffset, offsets[0] + 3).toString('ascii'), '__TAURI_BUNDLE_TYPE_VAR_UNK');
-    assert.equal(target.subarray(markerOffset, offsets[0] + 3).toString('ascii'), '__TAURI_BUNDLE_TYPE_VAR_NSS');
-    return { source: digest(join(portable, PORTABLE_EXE)), target: digest(installedExe.executable), differingOffsets: offsets, sourceMarker: 'UNK', installerMarker: 'NSS' };
+    const result = compareBundlePayloads(source, target);
+    return { source: digest(join(portable, PORTABLE_EXE)), target: digest(installedExe.executable), ...result };
   });
   check('安装器、安装载荷和便携 EXE 的版本资源', () => {
     const paths = [join(config.release, `${STEM}-setup.exe`), installedExe.executable, join(portable, PORTABLE_EXE)];
@@ -232,6 +236,14 @@ try {
       assert.equal(version.ProductName, '工程工作台 Rust Beta', `ProductName 不匹配：${version.Path}`);
     }
     return { versions, log: logs.stdout };
+  });
+  check('安装器与便携 EXE Authenticode', () => {
+    if (!config.requireAuthenticode) return { skipped: true, reason: '未请求 --require-authenticode' };
+    return {
+      installer: verifyAuthenticode(join(config.release, `${STEM}-setup.exe`), 'installer'),
+      installedPayload: verifyAuthenticode(installedExe.executable, 'installed-payload'),
+      portable: verifyAuthenticode(join(portable, PORTABLE_EXE), 'portable'),
+    };
   });
   report.ok = true;
 } catch (error) {
