@@ -1,6 +1,6 @@
 # Rust/Tauri GitHub 更新与发布
 
-适用于 `2.0.0-beta.10` 起的 Windows x64 Rust/Tauri 版本。发布仓库是 [WJX-WQ/engineering-workbench](https://github.com/WJX-WQ/engineering-workbench)，每次发布使用独立的 `v<version>` tag 和 GitHub Release。Beta 标为 prerelease；应用从 Releases 列表检查预发布版本，不能依赖会排除 prerelease 的 `/releases/latest`。
+适用于 `2.0.0-beta.11` 起的 Windows x64 Rust/Tauri 版本。发布仓库是 [WJX-WQ/engineering-workbench](https://github.com/WJX-WQ/engineering-workbench)，每次发布使用独立的 `v<version>` tag 和 GitHub Release。Beta 标为 prerelease；应用从 Releases 列表检查预发布版本，不能依赖会排除 prerelease 的 `/releases/latest`。beta.11 仍是候选发布：在真实 GitHub Release 和 Windows 验收完成前，不代表在线升级或 Authenticode 已经实际通过。
 
 `beta.9` 及更早版本没有在线更新入口，需要手动安装新版本一次。安装版检查更新后由用户确认下载，Tauri 验证签名后启动安装器。便携版使用该版本的 portable ZIP，退出程序后手动解压更新并保留原有 `data`；不要用安装器把便携部署切换为安装版。实际安装验收必须使用隔离的新账本和目录。
 
@@ -24,7 +24,9 @@ pnpm exec tauri signer sign --app-version 2.0.0-beta.10 'F:/EngineeringWorkbench
 Remove-Item Env:TAURI_SIGNING_PRIVATE_KEY_PATH
 ```
 
-正常 `rust:dist` 会自动签名，不需要再手动签一次。Tauri 更新签名用于验证更新包及版本，并不等同于 Windows Authenticode 代码签名。
+正常 `rust:dist` 会自动生成安装包的 Tauri 更新签名，不需要再手动签一次。Tauri 更新签名用于验证更新包及版本，并不等同于 Windows Authenticode 代码签名。Windows CI 将 Authenticode 作为独立硬门禁：仅在 Windows ephemeral runner 导入配置的 PFX，以 SHA-256 和 RFC3161 时间戳签署；CI 同时固定证书 SHA-1 thumbprint 与证书 DER SHA-256、验证代码签名 EKU。Authenticode 签名失败、缺时间戳或 pin 不匹配时不得生成/发布资产。
+
+本地或 CI 要求 Authenticode 时设置 `WORKBENCH_REQUIRE_AUTHENTICODE=1`、`WORKBENCH_WINDOWS_CERT_SHA1`、`WORKBENCH_WINDOWS_PUBLISHER_SHA256` 和可选 `WORKBENCH_WINDOWS_TIMESTAMP_URL`。`rust:dist` 将签名命令通过 Tauri CLI `--config` JSON 合并参数注入（不依赖 Tauri 不读取的 `TAURI_CONFIG` 环境变量）；签名 helper 只从当前用户证书存储取已导入的证书。仅 Authenticode 门禁启用时，发布复制脚本也会重新验证安装器和便携 EXE。CI release workflow 在 `rust-release` GitHub Environment 中需要配置上述凭证与变量、required reviewers；它会在 tag 可达 `main` 且版本相符后才使用签名 secret。
 
 ## 构建前准备
 
@@ -44,7 +46,7 @@ pnpm rust:build
 pnpm rust:dist
 ```
 
-`rust:dist` 先检查签名环境，再执行前端检查、Vite 构建、Tauri NSIS 打包及签名，最后运行 [发布脚本](../scripts/publish-rust.mjs)。`node scripts/rust-task.mjs bundle` 只打包已有 EXE，要求显式注入签名环境，不使用默认密钥路径。`pnpm rust:publish` 只复制和整理已经构建并签名的当前版本，不做编译，也不读取私钥。
+`rust:dist` 先检查签名环境，再执行前端检查、Vite 构建、Tauri NSIS 打包及包内 EXE/DLL Authenticode 签名；Tauri 返回后脚本再对恢复的便携主 EXE 单独签名并校验，最后运行 [发布脚本](../scripts/publish-rust.mjs)。这样不会用便携签名覆盖安装载荷内的 NSS 版本签名。`node scripts/rust-task.mjs bundle` 只打包已有 EXE，要求显式注入签名环境，并在 Tauri 返回后单独签署恢复的 EXE，不使用默认密钥路径。`pnpm rust:publish` 只复制和整理已经构建并签名的当前版本，不做编译，也不接收更新私钥或 PFX 凭据。
 
 发布脚本在创建输出目录前，使用配置中的公钥验证安装包内容签名和 trusted comment 的全局签名，再比较签名绑定版本与配置版本。缺少 `.sig`、错用密钥、包被修改、未绑定版本或绑定版本不同都会停止，不能靠修改 `latest.json` 绕过。
 
@@ -82,20 +84,29 @@ pnpm rust:dist
 
 ## 验证与上传
 
-构建完成后先运行离线交付检查；它不会启动程序、安装或写注册表，但会在 `test-results/rust-release/` 中创建新的证据目录、解包并读取版本资源：
+构建完成后可先运行离线交付检查；它不会启动程序、安装或写注册表，但会在 `test-results/rust-release/` 中创建新的证据目录、解包并读取版本资源。要求 Authenticode 时加 `--require-authenticode`，并向 verifier 环境提供发布者 DER SHA-256 pin：
 
 ```powershell
-node scripts/verify-rust-release.mjs --release 'F:/EngineeringWorkbench-Releases/2.0.0-beta.10-rust'
+node scripts/verify-rust-release.mjs --release 'F:/EngineeringWorkbench-Releases/2.0.0-beta.11-rust' --require-authenticode
 ```
 
-检查涵盖中文成品、便携清单和纯净载荷、PE 架构/版本、NSIS 内容、英文资产逐字节映射、两组 SHA-256、`latest.json`、签名内容及签名绑定版本。测试辅助程序验证使用上游公开签名向量，不访问本机私钥或创建实际发布物。便携运行验收继续使用原有隔离目录约束，不能直接运行已有用户安装或历史交付目录中的程序。
+检查涵盖中文成品、便携清单和纯净载荷、PE 架构/版本、NSIS 内容、英文资产逐字节映射、两组 SHA-256、`latest.json`、更新签名内容及绑定版本；要求 Authenticode 时还验证安装器、安装载荷 EXE 和便携 EXE 的发布者 pin、代码签名 EKU、时间戳和 Windows 信任状态。测试辅助程序验证使用上游公开签名向量，不访问本机私钥或创建实际发布物。便携运行验收继续使用原有隔离目录约束，不能直接运行已有用户安装或历史交付目录中的程序。
 
-上传由发布负责人完成；这些脚本不会访问 GitHub、更改 tag 或自动发布 Release：
+### 自动发布工作流
 
-1. 将已审查代码通过仓库要求的检查合入主线，为对应提交创建 `v<version>` tag。
-2. 创建 draft Release；Beta 勾选 prerelease，填写与本次成品一致的发布说明。
-3. 上传本次输出 `github/` 中的全部七个文件。不要把私钥、业务 `data`、WebView2 缓存、测试账本或源构建目录一并上传。
-4. 按 GitHub 返回的 asset size/digest 校验上传结果；需要重新上传时保留不可变版本原则，在发布前完成修正。
-5. 资产齐全且验证完成后发布 draft，使用 Releases API 确认版本、prerelease 标志、英文文件名和下载地址。用隔离环境检查应用能发现该版本及正确说明。
+[`.github/workflows/rust-release.yml`](../.github/workflows/rust-release.yml) 在推送 `v2.*` tag 或从 `main` 手动 dispatch 时执行。它要求 tag 精确对应 Tauri 版本且可从 `origin/main` 到达，tag 解引用后的提交必须与 GitHub 事件来源提交一致；手动 dispatch 因此只能发布本次选定 `main` 提交上的 tag，保证默认 provenance 指向实际构建的代码。构建/签名运行在 disposable `windows-latest` runner。job 绑定 `rust-release` Environment，环境审批获准后才读取发布凭证。将以下值配置到该 GitHub Environment：
 
-应用发现逻辑还需自行验证所选版本、仓库、平台和资产 URL；本地生成的清单不代替运行时验证。完整的在线安装验收需要可用的新版本 Release、信任同一公钥的旧测试安装和隔离数据，在发布负责人协调后执行。
+| 类型 | 名称 | 说明 |
+| --- | --- | --- |
+| Secret | `TAURI_SIGNING_PRIVATE_KEY` | Tauri updater 私钥内容；不能使用仅存在于个人电脑的路径，且必须和已发布客户端内嵌公钥匹配 |
+| Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | 加密 updater 私钥的密码；非加密密钥可为空 |
+| Secret | `WORKBENCH_WINDOWS_PFX_BASE64` | 含私钥的 Authenticode PFX Base64 |
+| Secret | `WORKBENCH_WINDOWS_PFX_PASSWORD` | PFX 密码 |
+| Variable | `WORKBENCH_WINDOWS_PUBLISHER_SHA256` | 证书 DER 的 SHA-256 固定指纹（64 个十六进制字符） |
+| Variable | `WORKBENCH_WINDOWS_TIMESTAMP_URL` | RFC3161 时间戳 URL；可省略并使用工作流默认值 |
+
+`rust-release` Environment 必须配置 required reviewers；`main` 保护及 tag 规则也应按仓库保护设置启用。工作流在 ephemeral runner 验证 PFX、导入/移除本次证书、对 NSIS/应用二进制执行 SHA-256 Authenticode 与 RFC3161 时间戳签名，并独立使用 Tauri updater 私钥生成版本绑定更新签名。任一凭证缺失、证书 pin/EKU 不匹配、签名或离线校验失败都会 fail closed。
+
+CI 将生成恰好七个 GitHub Release 资产，创建 draft prerelease，上传文件，使用 GitHub attestation 服务记录这七个资产的 provenance（attestation 不是 Release 资产），再通过有 `contents: write` 权限的认证请求分页列出 `/releases` 并按 tag 找到 draft；GitHub 仅向有 push 权限的调用者列出 draft。随后按 Release ID 校验资产数量、上传状态、size 与远端 `sha256:` digest，并使用同一 ID 发布。发布后的状态才通过 `/releases/tags/{tag}` 确认，因为 tag 查询端点用于获取已发布 Release，不用于发现 draft（[GitHub REST releases API](https://docs.github.com/en/rest/releases/releases)）。远端 digest 不匹配或 GitHub API 不可用时，draft 保持未发布状态。工作流不会覆盖同名旧 Release，也不会把密钥、PFX、业务数据、测试账本或 build 目录上传。
+
+如必须人工补发或在没有 Actions 权限的仓库中执行，备用手动流程为：审查并合入受保护主线、创建对应版本 tag、离线构建并完成上述验证；人工创建 draft prerelease，上传 `github/` 中恰好七项，检查 GitHub 返回的 asset size/digest 和 prerelease/tag 状态，确认 provenance 后再发布。人工流程不得跳过签名或远端 digest 门禁，也不可覆盖历史版本。应用发现逻辑还需自行验证所选版本、仓库、平台和资产 URL；本地生成的清单不代替运行时验证。完整在线安装验收还需要真实 beta.11 Release、信任同一公钥的 beta.10 隔离测试安装和合成账本证据。

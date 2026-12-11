@@ -17,8 +17,19 @@ function regularFile(path, label) {
   const metadata = lstatSync(path);
   assert.ok(metadata.isFile() && !metadata.isSymbolicLink(), `${label}必须是普通文件：${path}`);
 }
+function verifyAuthenticodeIfRequired(path, label) {
+  if (!/^(1|true)$/i.test(env.WORKBENCH_REQUIRE_AUTHENTICODE ?? '')) return;
+  assert.equal(process.platform, 'win32', 'Authenticode 发布门禁需要 Windows');
+  const pin = env.WORKBENCH_WINDOWS_PUBLISHER_SHA256?.trim().toUpperCase();
+  assert.match(pin ?? '', /^[A-F0-9]{64}$/, 'Authenticode 发布门禁需要 WORKBENCH_WINDOWS_PUBLISHER_SHA256');
+  const result = spawnSync('powershell.exe', ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(projectRoot, 'scripts/check-rust-authenticode.ps1'), '-InputFile', path, '-RequireValid', '-ExpectedPublisherSha256', pin], { cwd: projectRoot, env, stdio: 'inherit', windowsHide: true });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 0, `${label} Authenticode 校验失败`);
+}
 regularFile(installer, '本版本 NSIS 安装包');
 regularFile(executable, 'Rust EXE');
+verifyAuthenticodeIfRequired(installer, 'NSIS 安装包');
+verifyAuthenticodeIfRequired(executable, '便携 EXE');
 regularFile(installer + '.sig', '本版本 NSIS 更新签名');
 assert.equal(config.bundle?.createUpdaterArtifacts, true, '发布要求 bundle.createUpdaterArtifacts=true');
 const { signature, signedVersion } = verifyUpdaterSignature(readFileSync(installer), readFileSync(installer + '.sig', 'utf8'), config.plugins?.updater?.pubkey, config.version);

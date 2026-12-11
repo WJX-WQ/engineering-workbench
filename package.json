@@ -33,6 +33,8 @@
     "rust:build": "node scripts/rust-task.mjs build",
     "rust:dist": "node scripts/rust-task.mjs dist",
     "rust:publish": "node scripts/publish-rust.mjs",
+    "verify:rust:release": "node scripts/verify-rust-release.mjs",
+    "test:rust:release": "node --test scripts/rust-release.test.mjs scripts/verify-github-rust-release.test.mjs scripts/windows-signing.test.mjs",
     "test:rust:compat": "tsx scripts/test-rust-compat.ts",
     "test:rust:desktop": "node scripts/test-rust-desktop.mjs",
     "test:rust:dialogs": "node scripts/test-rust-dialogs.mjs",

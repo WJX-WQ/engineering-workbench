@@ -1,0 +1,318 @@
+name: Rust Windows prerelease
+
+on:
+  push:
+    tags:
+      - 'v2.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v2.* tag to build and publish as a prerelease
+        required: true
+        type: string
+
+# Keep ordinary workflow token access read-only; the release job narrows its own needs.
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build, attest, verify, publish draft prerelease
+    runs-on: windows-latest
+    timeout-minutes: 120
+    # Configure this environment with required reviewers and the listed secrets/variables.
+    # windows-latest is an ephemeral GitHub-hosted runner; signing material is not persisted between jobs.
+    environment: rust-release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    env:
+      RELEASE_TAG_INPUT: ${{ inputs.tag || github.ref_name }}
+      WORKBENCH_WINDOWS_PUBLISHER_SHA256: ${{ vars.WORKBENCH_WINDOWS_PUBLISHER_SHA256 }}
+      WORKBENCH_WINDOWS_TIMESTAMP_URL: ${{ vars.WORKBENCH_WINDOWS_TIMESTAMP_URL || 'http://timestamp.digicert.com' }}
+
+    steps:
+      - name: Checkout tag and full history
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Require v2 tag reachable from protected main
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_REF: ${{ github.ref }}
+          EVENT_SOURCE_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG_INPUT
+          if ($env:EVENT_NAME -eq 'workflow_dispatch' -and $env:WORKFLOW_REF -ne 'refs/heads/main') {
+            throw 'workflow_dispatch must be started from main.'
+          }
+          if ($tag -notmatch '^v2\.\d+\.\d+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?(?:\+[0-9A-Za-z.-]+)?$') {
+            throw 'Release tag must be a complete v2 SemVer tag.'
+          }
+          $tagCommit = (& git rev-parse --verify "refs/tags/$tag^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or -not $tagCommit) { throw 'Requested tag is missing or invalid.' }
+          $headCommit = (& git rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $headCommit -ne $tagCommit) { throw 'Checkout is not exactly the requested tag.' }
+          $eventCommit = (& git rev-parse --verify "$($env:EVENT_SOURCE_SHA)^{commit}").Trim()
+          if ($LASTEXITCODE -ne 0 -or $eventCommit -ne $tagCommit) {
+            throw 'Release tag must match the event source commit so provenance names the built source. Manual dispatch must select that exact main commit.'
+          }
+          $mainRef = 'refs/remotes/origin/main'
+          & git show-ref --verify --quiet $mainRef
+          if ($LASTEXITCODE -ne 0) { throw 'origin/main was not fetched; refusing to publish.' }
+          & git merge-base --is-ancestor $tagCommit $mainRef
+          if ($LASTEXITCODE -ne 0) { throw 'Release tag is not reachable from origin/main.' }
+          $config = Get-Content -Raw 'src-tauri/tauri.conf.json' | ConvertFrom-Json
+          $version = [string]$config.version
+          if ($tag -ne "v$version") { throw 'Tag and Tauri application version differ.' }
+          $notes = Join-Path 'docs/releases' "$version.md"
+          if (-not (Test-Path -LiteralPath $notes -PathType Leaf)) { throw 'Release notes for this version are missing.' }
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+          "RELEASE_TAG=$tag" >> $env:GITHUB_ENV
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      # Secrets are deliberately checked only after tag ancestry/version validation.
+      - name: Fail closed if release credentials are unavailable
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WORKBENCH_WINDOWS_PFX_BASE64: ${{ secrets.WORKBENCH_WINDOWS_PFX_BASE64 }}
+          WORKBENCH_WINDOWS_PFX_PASSWORD: ${{ secrets.WORKBENCH_WINDOWS_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('TAURI_SIGNING_PRIVATE_KEY', 'WORKBENCH_WINDOWS_PFX_BASE64', 'WORKBENCH_WINDOWS_PFX_PASSWORD', 'WORKBENCH_WINDOWS_PUBLISHER_SHA256')) {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) { throw "Required release credential/configuration is missing: $name" }
+          }
+          if ($env:WORKBENCH_WINDOWS_PUBLISHER_SHA256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Publisher SHA-256 pin must contain exactly 64 hexadecimal characters.' }
+          $timestamp = $env:WORKBENCH_WINDOWS_TIMESTAMP_URL
+          if ([string]::IsNullOrWhiteSpace($timestamp)) { $timestamp = 'http://timestamp.digicert.com' }
+          $parsed = [Uri]$timestamp
+          if (-not $parsed.IsAbsoluteUri -or $parsed.Scheme -notin @('http', 'https')) { throw 'RFC 3161 timestamp URL must be an absolute HTTP(S) URL.' }
+          "WORKBENCH_WINDOWS_TIMESTAMP_URL=$($parsed.AbsoluteUri)" >> $env:GITHUB_ENV
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.2.0
+        with:
+          node-version: 22.24.0
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
+        with:
+          version: 10.26.0
+
+      - name: Set up Rust MSVC toolchain
+        uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable action revision
+        with:
+          toolchain: 1.100.0-x86_64-pc-windows-msvc
+          components: rustfmt, clippy
+
+      - name: Install JavaScript dependencies
+        shell: pwsh
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend typecheck, tests, and production build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pnpm typecheck
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend typecheck failed.' }
+          pnpm exec tsx --test tests/frontend-*.test.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend regression tests failed.' }
+          pnpm build:client
+          if ($LASTEXITCODE -ne 0) { throw 'Frontend production build failed.' }
+
+      - name: Rust workspace and desktop tests
+        shell: pwsh
+        working-directory: src-tauri
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo check --workspace --tests --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Rust workspace check failed.' }
+          cargo test -p workbench-core --locked
+          if ($LASTEXITCODE -ne 0) { throw 'workbench-core tests failed.' }
+          cargo test --bin engineering-workbench --locked
+          if ($LASTEXITCODE -ne 0) { throw 'Rust desktop tests failed.' }
+
+      - name: Release-signature and GitHub digest verifier tests
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          node --test scripts/rust-release.test.mjs scripts/verify-github-rust-release.test.mjs scripts/windows-signing.test.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Release signing or GitHub digest tests failed.' }
+
+      - name: Import and pin Authenticode certificate
+        id: signing_cert
+        shell: pwsh
+        env:
+          WORKBENCH_WINDOWS_PFX_BASE64: ${{ secrets.WORKBENCH_WINDOWS_PFX_BASE64 }}
+          WORKBENCH_WINDOWS_PFX_PASSWORD: ${{ secrets.WORKBENCH_WINDOWS_PFX_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $expectedPin = $env:WORKBENCH_WINDOWS_PUBLISHER_SHA256.Trim().ToUpperInvariant()
+          $pfxPath = Join-Path $env:RUNNER_TEMP ("workbench-signing-$([guid]::NewGuid().ToString('N')).pfx")
+          $tempRoot = [IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+          $importedThumbprint = $null
+          $pfxBytes = $null
+          try {
+            if (Test-Path -LiteralPath $pfxPath) { throw 'Refusing to overwrite an existing temporary PFX file.' }
+            if ($expectedPin -notmatch '^[A-F0-9]{64}$') { throw 'Publisher certificate pin is invalid.' }
+            $pfxBytes = [Convert]::FromBase64String($env:WORKBENCH_WINDOWS_PFX_BASE64)
+            [IO.File]::WriteAllBytes($pfxPath, $pfxBytes)
+            [Array]::Clear($pfxBytes, 0, $pfxBytes.Length)
+            $password = ConvertTo-SecureString $env:WORKBENCH_WINDOWS_PFX_PASSWORD -AsPlainText -Force
+            $collection = [Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
+            $collection.Import($pfxPath, $env:WORKBENCH_WINDOWS_PFX_PASSWORD, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
+            $matches = @($collection | Where-Object {
+              $hash = [Security.Cryptography.SHA256]::Create()
+              try { $pin = [Convert]::ToHexString($hash.ComputeHash($_.RawData)) } finally { $hash.Dispose() }
+              $pin -eq $expectedPin
+            })
+            if ($matches.Count -ne 1) { throw 'PFX must contain exactly one certificate matching the configured SHA-256 pin.' }
+            $candidate = $matches[0]
+            if (-not $candidate.HasPrivateKey) { throw 'Pinned Authenticode certificate has no private key.' }
+            if ([DateTime]::UtcNow -lt $candidate.NotBefore.ToUniversalTime() -or [DateTime]::UtcNow -gt $candidate.NotAfter.ToUniversalTime()) { throw 'Pinned Authenticode certificate is outside its validity period.' }
+            $eku = @($candidate.Extensions | Where-Object { $_ -is [Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })
+            if ($eku -notcontains '1.3.6.1.5.5.7.3.3') { throw 'Pinned certificate lacks the Code Signing EKU.' }
+            $importedThumbprint = $candidate.Thumbprint.ToUpperInvariant()
+            $storeThumbprints = @{}
+            foreach ($storedCert in @(Get-ChildItem Cert:\CurrentUser\My)) { $storeThumbprints[$storedCert.Thumbprint.ToUpperInvariant()] = $true }
+            $collectionThumbprints = @($collection | ForEach-Object { $_.Thumbprint.ToUpperInvariant() } | Sort-Object -Unique)
+            $conflicts = @($collectionThumbprints | Where-Object { $storeThumbprints.ContainsKey($_) })
+            if ($conflicts.Count -gt 0) { throw 'Refusing to overwrite pre-existing certificates in CurrentUser\My.' }
+            "WORKBENCH_WINDOWS_IMPORTED_CERT_SHA1=$($collectionThumbprints -join ',')" >> $env:GITHUB_ENV
+            Import-PfxCertificate -FilePath $pfxPath -Password $password -CertStoreLocation Cert:\CurrentUser\My -ErrorAction Stop | Out-Null
+            $stored = Get-Item -LiteralPath "Cert:\CurrentUser\My\$importedThumbprint" -ErrorAction Stop
+            if (-not $stored.HasPrivateKey) { throw 'Imported certificate store entry has no private key.' }
+            "WORKBENCH_WINDOWS_CERT_SHA1=$importedThumbprint" >> $env:GITHUB_ENV
+            "thumbprint=$importedThumbprint" >> $env:GITHUB_OUTPUT
+          } finally {
+            if ($pfxBytes) { [Array]::Clear($pfxBytes, 0, $pfxBytes.Length) }
+            if (Test-Path -LiteralPath $pfxPath -PathType Leaf) {
+              $resolvedPfx = (Resolve-Path -LiteralPath $pfxPath).Path
+              if (-not $resolvedPfx.StartsWith($tempRoot, [StringComparison]::OrdinalIgnoreCase)) { throw 'Refusing to delete a PFX outside RUNNER_TEMP.' }
+              Remove-Item -LiteralPath $resolvedPfx -Force
+            }
+          }
+
+      - name: Allocate isolated release output directory
+        id: release_dir
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $path = Join-Path $env:RUNNER_TEMP ("engineering-workbench-rust-release-$([guid]::NewGuid().ToString('N'))")
+          if (Test-Path -LiteralPath $path) { throw 'Refusing to reuse an existing release output directory.' }
+          "WORKBENCH_RUST_RELEASE_DIR=$path" >> $env:GITHUB_ENV
+          "path=$($path.Replace('\', '/'))" >> $env:GITHUB_OUTPUT
+
+      - name: Build and assemble signed Rust release
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          WORKBENCH_REQUIRE_AUTHENTICODE: '1'
+          WORKBENCH_WINDOWS_PUBLISHER_SHA256: ${{ vars.WORKBENCH_WINDOWS_PUBLISHER_SHA256 }}
+          WORKBENCH_WINDOWS_TIMESTAMP_URL: ${{ vars.WORKBENCH_WINDOWS_TIMESTAMP_URL || 'http://timestamp.digicert.com' }}
+          WORKBENCH_RUST_RELEASE_DIR: ${{ steps.release_dir.outputs.path }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pnpm rust:dist
+          if ($LASTEXITCODE -ne 0) { throw 'Signed Rust release build failed.' }
+
+      - name: Verify local signed release and offline package contents
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          pnpm run verify:rust:release --release "$env:WORKBENCH_RUST_RELEASE_DIR" --require-authenticode
+          if ($LASTEXITCODE -ne 0) { throw 'Local release verification failed.' }
+
+      # This records provenance in GitHub's attestation service; it is not a Release asset.
+      - name: Attest exactly the seven release assets
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ steps.release_dir.outputs.path }}/github/*
+
+      - name: Create draft prerelease and upload exactly seven assets (no clobber)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = $env:RELEASE_TAG
+          $repo = 'WJX-WQ/engineering-workbench'
+          $notes = Join-Path 'docs/releases' "$env:RELEASE_VERSION.md"
+          $files = @(Get-ChildItem -LiteralPath (Join-Path $env:WORKBENCH_RUST_RELEASE_DIR 'github') -File | Sort-Object Name)
+          if ($files.Count -ne 7) { throw 'Refusing to upload anything other than exactly seven release assets.' }
+          & gh release create $tag --repo $repo --draft --prerelease --verify-tag --title $tag --notes-file $notes
+          if ($LASTEXITCODE -ne 0) { throw 'Could not create a fresh draft prerelease; no existing release will be overwritten.' }
+          $paths = @($files | ForEach-Object { $_.FullName })
+          & gh release upload $tag @paths --repo $repo
+          if ($LASTEXITCODE -ne 0) { throw 'Asset upload failed; the Release remains a draft and must not be published.' }
+
+      - name: Verify all GitHub asset digests before publication
+        id: verify_github_assets
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $verificationJson = & node scripts/verify-github-rust-release.mjs --release "$env:WORKBENCH_RUST_RELEASE_DIR" --tag "$env:RELEASE_TAG"
+          if ($LASTEXITCODE -ne 0) { throw 'Remote GitHub asset verification failed; draft will not be published.' }
+          $verification = ($verificationJson -join "`n") | ConvertFrom-Json
+          $releaseId = [string]$verification.releaseId
+          if ($releaseId -notmatch '^[1-9][0-9]*$') { throw 'Verified draft Release ID is invalid.' }
+          "release_id=$releaseId" >> $env:GITHUB_OUTPUT
+
+      - name: Publish prerelease only after all gates pass
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED_RELEASE_ID: ${{ steps.verify_github_assets.outputs.release_id }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'WJX-WQ/engineering-workbench'
+          $tag = $env:RELEASE_TAG
+          $releaseId = $env:VERIFIED_RELEASE_ID
+          if ($releaseId -notmatch '^[1-9][0-9]*$') { throw 'Missing verified draft Release ID; refusing to publish.' }
+          $releaseJson = & gh api "repos/$repo/releases/$releaseId"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not retrieve the verified draft Release by ID.' }
+          $release = $releaseJson | ConvertFrom-Json
+          if ([string]$release.id -ne $releaseId -or $release.tag_name -ne $tag -or -not $release.draft -or -not $release.prerelease) { throw 'Release is not the verified draft prerelease; refusing to publish.' }
+          & gh api --method PATCH "repos/$repo/releases/$releaseId" -F draft=false -F prerelease=true | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw 'GitHub refused to publish the prerelease.' }
+          $publishedJson = & gh api "repos/$repo/releases/tags/$tag"
+          if ($LASTEXITCODE -ne 0) { throw 'Could not verify published prerelease state.' }
+          $published = $publishedJson | ConvertFrom-Json
+          if ($published.tag_name -ne $tag -or $published.draft -or -not $published.prerelease) { throw 'Published release is not a non-draft prerelease.' }
+          Write-Output "Published $tag as a prerelease after local and remote validation."
+
+      # Safe because this job runs on a disposable hosted runner and refuses pre-existing thumbprints.
+      - name: Remove only the certificate imported by this job
+        if: always()
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $thumbprints = $env:WORKBENCH_WINDOWS_IMPORTED_CERT_SHA1 -split ','
+          foreach ($thumbprint in $thumbprints) {
+            if ($thumbprint -and $thumbprint -match '^[A-Fa-f0-9]{40}$') {
+              $path = "Cert:\CurrentUser\My\$($thumbprint.ToUpperInvariant())"
+              $certificate = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+              if ($certificate) {
+                try {
+                  if ($certificate.HasPrivateKey) { Remove-Item -LiteralPath $path -DeleteKey -Force -ErrorAction Stop }
+                  else { Remove-Item -LiteralPath $path -Force -ErrorAction Stop }
+                } catch { Write-Warning 'Could not fully remove an imported certificate; the ephemeral hosted runner will be discarded.' }
+              }
+            }
+          }

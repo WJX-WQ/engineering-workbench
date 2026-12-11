@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Focused Windows/Tauri updater acceptance against an explicit beta.10 release EXE.
- * No build, installer execution, replacement server, or product test hooks.
+ * Optional live beta.11 candidate verification; never downloads or launches NSIS.
  *
  * Real native checks run before page-only updater mocks. All executable copies,
  * ledgers, WebView2 profiles, screenshots and JSON evidence are newly created and
@@ -32,6 +32,8 @@ const HELP = `Usage: node scripts/test-rust-updater.mjs --exe PATH [options]
   --data-root PATH    Existing parent for NEW isolated folders (default OS temp).
   --artifacts PATH    Evidence parent (default test-results/rust-updater).
   --timeout-ms N      Startup deadline, 10000..180000 (default 60000).
+  --expect-update V   Require the live GitHub updater check to find V; use 'none'
+                      for the pre-release baseline (default).
   --help              Print help without creating files or launching a process.
 
 Requires Windows, WebView2 and this checkout's @playwright/test dependency.
@@ -40,20 +42,18 @@ never launches or modifies the source EXE. Refuses another Rust Beta instance,
 checks CDP PID/start-time ownership and desktop_info isolation before mutations,
 and closes only processes owned by this run. No existing ledger is accepted.
 
-Native acceptance: exact beta.10 version, real GitHub check (currently no newer
-release expected), isolated-mode installer rejection, portable.flag detection
-and portable installer rejection. A future public release intentionally makes
-the live no-update assertion fail so this baseline can be reviewed explicitly.
-
-UI acceptance: only updater IPC commands are mocked in the actual Tauri page;
-all business/window commands still call Rust. Future beta.11, checking/current/
-error states, escaped notes, confirmation, download/backup/install progress,
-modal pointer/focus/Alt+1/Escape lock, recoverable error, restart-required exit,
-and portable ZIP flow are covered. Minimum native viewport is 1000x680.
-Actual signed installation is intentionally not executed. Evidence is retained.
-Installed mode means a supplied EXE copy without portable.flag, not NSIS setup.
-Exit 0 = all assertions pass; 2 = only the real GitHub check is rate-limited;
-1 = another acceptance, setup or cleanup failure. Network errors stay real.
+Native acceptance validates the actual GitHub discovery result and, when a
+candidate exists, release/version/URL and Tauri updater metadata consistency.
+latest.json is unsigned; payload signature/version binding is not checked here.
+--expect-update does not download or install either payload; NSIS and upgrade-data
+acceptance require a disposable VM/user and a separately recorded Windows run.
+The synthetic UI scenarios cover checking/current/error states, escaped notes,
+confirmation, progress, modal pointer/focus/keyboard lock, recoverable error,
+restart-required exit and portable ZIP flow at a 1000x680 minimum viewport. They
+mock updater IPC only; business/window calls remain native. Installed mode is a
+supplied EXE copy without portable.flag, not NSIS setup. Actual signed installation
+is intentionally not executed. Exit 0 = all assertions pass; 2 = only GitHub 429;
+1 = another assertion, setup or cleanup failure. Network errors stay real.
 `;
 
 let interrupted = false;
@@ -68,8 +68,8 @@ function options(args) {
     assert.equal(args.length, 1, '--help takes no other arguments');
     return { help: true };
   }
-  const result = { exe: process.env.WORKBENCH_RUST_EXE, dataRoot: tmpdir(), artifacts: join(ROOT, 'test-results', 'rust-updater'), timeoutMs: 60000 };
-  const fields = new Map([['--exe', 'exe'], ['--data-root', 'dataRoot'], ['--artifacts', 'artifacts'], ['--timeout-ms', 'timeoutMs']]);
+  const result = { exe: process.env.WORKBENCH_RUST_EXE, dataRoot: tmpdir(), artifacts: join(ROOT, 'test-results', 'rust-updater'), timeoutMs: 60000, expectedUpdate: 'none' };
+  const fields = new Map([['--exe', 'exe'], ['--data-root', 'dataRoot'], ['--artifacts', 'artifacts'], ['--timeout-ms', 'timeoutMs'], ['--expect-update', 'expectedUpdate']]);
   const seen = new Set();
   for (let index = 0; index < args.length; index++) {
     const argument = args[index];
@@ -82,6 +82,7 @@ function options(args) {
   assert.ok(result.exe, 'Supply an explicit beta.10 release EXE with --exe PATH');
   result.timeoutMs = Number(result.timeoutMs);
   assert.ok(Number.isSafeInteger(result.timeoutMs) && result.timeoutMs >= 10000 && result.timeoutMs <= 180000, 'Invalid --timeout-ms');
+  assert.ok(result.expectedUpdate === 'none' || result.expectedUpdate === FUTURE, '--expect-update must be none or 2.0.0-beta.11');
   return result;
 }
 async function bounded(promise, milliseconds, label) {
@@ -146,8 +147,16 @@ async function main(config) {
     schemaVersion: 1, runId: randomUUID(), startedAt: new Date().toISOString(), status: 'running', config,
     paths: { artifacts, runRoot, evidencePath }, sourceExe: await digest(config.exe), steps: [], sessions: [], screenshots: [], layouts: [], cleanup: [],
     restrictions: { onlyNewCopiesAndLedgers: true, isolatedDataOverrideAlwaysSet: true, pidAndCreationTimeChecked: true, originalExeNeverLaunched: true, productTestHooks: false, replacementServer: false, realInstallerExecuted: false },
-    coverage: { native: ['update_state', 'live GitHub check_for_update', 'isolated install_update rejection', 'portable.flag and portable install_update rejection'], syntheticUI: ['beta.11 updater IPC only', 'wrapped workbench-update listener', 'real business/window IPC pass-through'] },
-    limitations: ['Installed mode here means a copied supplied release EXE with no portable.flag; this does not prove NSIS installation or the NSIS payload bytes.', 'The live GitHub assertion expects no release newer than beta.10 at the time of this run.', 'Future-version progress and failure UI are synthetic page-only updater IPC/events; no signed payload is downloaded or installed.', 'Screenshots capture the actual WebView; pointer and keyboard input are scoped to its CDP target.'],
+    coverage: {
+      native: ['update_state', 'live GitHub check_for_update', 'exact expected release or no-update assertion', 'GitHub release and Tauri updater metadata consistency when an installable candidate exists', 'isolated install_update rejection', 'portable.flag and portable install_update rejection'],
+      syntheticUI: ['beta.11 updater IPC only', 'wrapped workbench-update listener', 'real business/window IPC pass-through'],
+    },
+    limitations: [
+      'Installed mode means a supplied EXE copy without portable.flag; this does not prove NSIS installation or the NSIS payload bytes.',
+      'The live GitHub check validates selected release/version/URL and updater metadata consistency. latest.json is unsigned; payload signatures and signed version binding are verified only after payload download, which this preflight does not perform.',
+      'Future-version progress and failure UI are synthetic page-only updater IPC/events; no signed payload is downloaded or installed.',
+      'Screenshots capture the actual WebView; pointer and keyboard input are scoped to its CDP target.',
+    ],
   };
   const sessions = [];
   let active;
@@ -506,18 +515,34 @@ async function main(config) {
       assert.equal(rejection.ok, false); assert.equal(rejection.error.status, 409); assert.match(rejection.error.message, /隔离测试模式不允许启动真实安装器/);
       return { state, rejection };
     });
-    await step('real GitHub check reports no release newer than beta.10', async () => {
+    const liveGitHubStep = config.expectedUpdate === 'none'
+      ? 'real GitHub check reports no release newer than beta.10'
+      : `real GitHub check verifies ${config.expectedUpdate} candidate`;
+    await step(liveGitHubStep, async () => {
       const result = await invokeResult(installed, 'check_for_update', null, 150000);
-      report.liveGitHub = { source: 'real-native-check_for_update', result };
+      report.liveGitHub = { source: 'real-native-check_for_update', expectedRelease: config.expectedUpdate, stepName: liveGitHubStep, result };
       assert.equal(result.ok, true, `check_for_update: ${JSON.stringify(result.error)}`);
       const state = result.value;
-      assert.equal(state.currentVersion, CURRENT); assert.equal(state.portable, false); assert.equal(state.release, null, 'A newer public release exists; review this baseline instead of substituting a mock');
+      assert.equal(state.currentVersion, CURRENT); assert.equal(state.portable, false);
       assert.ok(state.checkedAt && Number.isFinite(Date.parse(state.checkedAt)), 'Native GitHub check must record a real completion timestamp');
       assert.equal(state.progress, null);
+      if (config.expectedUpdate === 'none') {
+        assert.equal(state.release, null, 'A newer public release exists; rerun with --expect-update 2.0.0-beta.11');
+      } else {
+        assert.equal(state.release?.version, config.expectedUpdate, 'The exact expected beta.11 Release must be selected');
+        assert.equal(state.release.canInstall, true, 'GitHub installer/signature metadata and latest.json version/URL must be consistent; payload signature verification is outside this preflight');
+        assert.equal(state.release.portableAvailable, true, 'GitHub portable ZIP must be discoverable');
+        assert.ok(typeof state.release.notes === 'string', 'GitHub Release notes must be text');
+      }
       await settings(installed);
       await expect(panel(installed).getByText('安装版', { exact: true })).toBeVisible();
-      await expect(panel(installed).getByText('当前已是最新可用版本。', { exact: true })).toBeVisible();
-      await resize(installed); await visual(installed, 'real-github-current-minimum');
+      if (config.expectedUpdate === 'none') {
+        await expect(panel(installed).getByText('当前已是最新可用版本。', { exact: true })).toBeVisible();
+      } else {
+        await expect(panel(installed).getByRole('heading', { name: `发现新版本 ${config.expectedUpdate}`, exact: true })).toBeVisible();
+        await expect(panel(installed).getByRole('button', { name: '下载并安装更新', exact: true })).toBeEnabled();
+      }
+      await resize(installed); await visual(installed, config.expectedUpdate === 'none' ? 'real-github-current-minimum' : 'real-github-beta11-minimum');
       return state;
     }, { continueAfterFailure: true });
     await step('install page-only updater mocks and preserve real business IPC', async () => {
@@ -650,13 +675,35 @@ async function main(config) {
       return { sourceExeAfter: after };
     });
     const failedSteps = report.steps.filter(item => item.status === 'failed');
+    const stepResult = name => report.steps.find(item => item.name === name)?.status;
+    const nativeLocalNames = [
+      'launch only a new isolated installed-mode copy',
+      'real native beta.10 state and isolated installer rejection',
+      'launch a new portable.flag copy and reject native installation',
+    ];
+    const syntheticUiNames = [
+      'install page-only updater mocks and preserve real business IPC',
+      'synthetic check loading and no-update UI',
+      'synthetic GitHub error is visible and retry stays available',
+      'future beta.11 notes are escaped text at minimum viewport',
+      'confirmation can cancel without requesting installation',
+      'download opens global modal and blocks pointer, focus and Alt+1',
+      'backup and installing states retain the global lock including Escape',
+      'recoverable error releases pointer and keyboard navigation',
+      'restart-required retains lock and exposes a working native exit button',
+      'portable future-version UI offers ZIP and no installer action',
+      'source EXE unchanged and no renderer/runtime errors',
+    ];
+    const completeResult = names => names.every(name => stepResult(name) === 'passed');
+    const failedResult = names => names.some(name => stepResult(name) === 'failed');
     const onlyNetworkLimit = failedSteps.length === 1
-      && failedSteps[0].name === 'real GitHub check reports no release newer than beta.10'
+      && failedSteps[0].name === report.liveGitHub?.stepName
       && report.liveGitHub?.result?.error?.status === 429;
+    const liveGitHubStepStatus = stepResult(liveGitHubStep);
     report.validation = {
-      nativeLocal: 'passed: beta.10 state, isolated install 409, portable.flag state and portable install 400',
-      liveGitHub: onlyNetworkLimit ? 'limited: real GitHub 429; no-update result unverified' : failedSteps.length ? 'failed: inspect real-native result' : 'passed: real GitHub no newer release',
-      syntheticUI: 'passed: beta.11 page-only updater IPC and progress events; business and window IPC remained real',
+      nativeLocal: failedResult(nativeLocalNames) ? 'failed: inspect native state/isolation steps' : completeResult(nativeLocalNames) ? 'passed: beta.10 state, isolated install 409, portable.flag state and portable install 400' : 'incomplete: inspect native state/isolation steps',
+      liveGitHub: onlyNetworkLimit ? 'limited: real GitHub 429; expected release result unverified' : liveGitHubStepStatus === 'passed' ? config.expectedUpdate === 'none' ? 'passed: no newer public release' : `passed: exact ${config.expectedUpdate} candidate and updater metadata accepted; payload signature not checked` : 'failed or incomplete: inspect real-native result',
+      syntheticUI: failedResult(syntheticUiNames) ? 'failed: inspect page-only updater UI steps' : completeResult(syntheticUiNames) ? 'passed: beta.11 page-only updater IPC and progress events; business and window IPC remained real' : 'incomplete: inspect page-only updater UI steps',
     };
     report.status = onlyNetworkLimit ? 'network-limited' : failedSteps.length ? 'failed' : 'passed';
     if (failedSteps.length) process.exitCode = onlyNetworkLimit ? 2 : 1;
