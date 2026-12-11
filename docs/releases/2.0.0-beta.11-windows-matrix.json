@@ -99,6 +99,18 @@
       "workflowState": "active",
       "evidence": "https://github.com/WJX-WQ/engineering-workbench/blob/main/.github/workflows/rust-release.yml"
     },
+    "followupDocumentationIntegration": {
+      "pullRequest": 23,
+      "headCommit": "c39193d27cd3e1af7eada02b0544e8804b8e4059",
+      "mergeCommit": "6951547454d61c75bce902a0dcc6a9337bbb7729",
+      "changedFiles": 1,
+      "changedFile": "docs/releases/2.0.0-beta.11-windows-matrix.json",
+      "pullRequestChecksAllSuccess": true,
+      "mainPushCI": "success",
+      "mainPushCodeQL": "success",
+      "acceptanceScenariosChanged": false,
+      "purpose": "Clarified workflow visibility and PR #22 historical merge/tree evidence."
+    },
     "publicRepoTopics": ["ledger", "project-management", "rust", "sqlite", "tauri", "typescript", "windows"],
     "localGitHubCliInstalled": false,
     "portableGitHubCliVerified": { "version": "2.107.0", "verification": "official GitHub release asset size and SHA-256", "systemInstallOrPathChanges": false },
@@ -151,13 +163,17 @@
       "evidence": "%TEMP%\\engineering-workbench-beta10-public-baseline-20261211\\run-387e3761\\evidence.json",
       "executed": false
     },
-    "meaning": "The public beta.10 prerelease and its seven assets are available; five local artifact/metadata files match GitHub asset digests, and its Tauri updater signature verifies with the current beta.11 public key. Authenticated repository-admin inspection confirmed main protection, Topics and security settings. This session created the reviewed rust-release Environment, deployment policies and v2.* tag update/deletion ruleset, then uploaded the original updater key after an isolated proof of ownership. Authenticode PFX/password/publisher pin are still missing. Authenticated release listing currently contains five prereleases and no beta.11 tag, draft or public Release. PR #22 is merged and the Rust Windows prerelease workflow is active and visible on main; the exact candidate and main trees match, and all 21 check runs on the merge commit succeeded. Real install/upgrade acceptance still requires signed beta.11 assets and disposable Windows 10/11 VMs.",
+    "meaning": "The public beta.10 prerelease and its seven assets are available; five local artifact/metadata files match GitHub asset digests, and its Tauri updater signature verifies with the current beta.11 public key. Authenticated repository-admin inspection confirmed main protection, Topics and security settings. This session created the reviewed rust-release Environment, deployment policies and v2.* tag update/deletion ruleset, then uploaded the original updater key after an isolated proof of ownership. Authenticode PFX/password/publisher pin are still missing. Authenticated release listing currently contains five prereleases and no beta.11 tag, draft or public Release. PR #22 is merged; its candidate and main trees were identical at that merge snapshot, and all 21 checks on merge commit acebf18b2c201a4d6d242470abf75e84f388429f succeeded. PR #23 later merged a one-file documentation correction at 6951547454d61c75bce902a0dcc6a9337bbb7729; all five PR checks and the post-merge CI and CodeQL workflows succeeded. The PR #22 tree comparison is historical and does not claim the current main tree equals the beta.11 candidate tree. The Rust Windows prerelease workflow remains active and visible on main. Real install/upgrade acceptance still requires signed beta.11 assets and disposable Windows 10/11 VMs.",
     "sources": [
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/tags/v2.0.0-beta.10",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/476308461/assets?per_page=100",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/tags/v2.0.0-beta.11",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/actions/workflows?per_page=100",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/pulls/23",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/pulls/23/files?per_page=100",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/commits/6951547454d61c75bce902a0dcc6a9337bbb7729/check-runs?per_page=100",
+      "https://api.github.com/repos/WJX-WQ/engineering-workbench/actions/runs?head_sha=6951547454d61c75bce902a0dcc6a9337bbb7729&per_page=20",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench",
       "https://raw.githubusercontent.com/WJX-WQ/engineering-workbench/main/.github/workflows/rust-release.yml"
     ]
