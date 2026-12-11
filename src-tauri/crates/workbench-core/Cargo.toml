@@ -5,7 +5,7 @@ edition = "2021"
 description = "Tauri-independent Engineering Workbench business core"
 
 [dependencies]
-rusqlite = { version = "0.32", features = ["bundled", "backup"] }
+rusqlite = { version = "0.43", features = ["bundled", "backup"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 chrono = "0.4"
