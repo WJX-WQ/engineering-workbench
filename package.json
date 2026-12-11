@@ -54,7 +54,7 @@
     "zod": "^4.1.12"
   },
   "devDependencies": {
-    "@playwright/test": "^1.56.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/vite": "^4.1.17",
     "@tauri-apps/cli": "^2.13.0",
     "@types/better-sqlite3": "^7.6.13",
@@ -66,9 +66,9 @@
     "@types/supertest": "^6.0.3",
     "@vitejs/plugin-react": "^5.1.0",
     "concurrently": "^9.2.1",
-    "electron": "45.5.0",
+    "electron": "45.6.1",
     "electron-builder": "26.18.0",
-    "esbuild": "0.27.4",
+    "esbuild": "0.28.2",
     "supertest": "^7.1.4",
     "tailwindcss": "^4.1.17",
     "tsx": "^4.20.6",
