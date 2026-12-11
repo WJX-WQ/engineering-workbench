@@ -85,8 +85,20 @@
     "latestPublicReleaseTag": "v2.0.0-beta.10",
     "beta10PublicReleaseExists": true,
     "beta11PublicReleaseExists": false,
-    "publicDefaultBranchWorkflows": ["CI", "CodeQL", "Dependabot Updates"],
-    "rustReleaseWorkflowVisibleOnDefaultBranch": false,
+    "publicDefaultBranchWorkflows": ["CI", "CodeQL", "Rust Windows prerelease", "Dependabot Updates"],
+    "rustReleaseWorkflowVisibleOnDefaultBranch": true,
+    "postMergeIntegration": {
+      "pullRequest": 22,
+      "candidateCommit": "aa0f43fae30193eb0ab8937e856aa58ac51da5b8",
+      "mergeCommit": "acebf18b2c201a4d6d242470abf75e84f388429f",
+      "candidateTree": "b7fab809a0986035c9183d7f0e7f618ce43f4482",
+      "mainTree": "b7fab809a0986035c9183d7f0e7f618ce43f4482",
+      "treesIdentical": true,
+      "mergeCommitCheckRuns": 21,
+      "mergeCommitChecksAllSuccess": true,
+      "workflowState": "active",
+      "evidence": "https://github.com/WJX-WQ/engineering-workbench/blob/main/.github/workflows/rust-release.yml"
+    },
     "publicRepoTopics": ["ledger", "project-management", "rust", "sqlite", "tauri", "typescript", "windows"],
     "localGitHubCliInstalled": false,
     "portableGitHubCliVerified": { "version": "2.107.0", "verification": "official GitHub release asset size and SHA-256", "systemInstallOrPathChanges": false },
@@ -139,7 +151,7 @@
       "evidence": "%TEMP%\\engineering-workbench-beta10-public-baseline-20261211\\run-387e3761\\evidence.json",
       "executed": false
     },
-    "meaning": "The public beta.10 prerelease and its seven assets are available; five local artifact/metadata files match GitHub asset digests, and its Tauri updater signature verifies with the current beta.11 public key. Authenticated repository-admin inspection confirmed main protection, Topics and security settings. This session created the reviewed rust-release Environment, deployment policies and v2.* tag update/deletion ruleset, then uploaded the original updater key after an isolated proof of ownership. Authenticode PFX/password/publisher pin are still missing. Authenticated release listing currently contains five prereleases and no beta.11 draft or public Release; the release workflow is not on main yet. Real install/upgrade acceptance still requires signed beta.11 assets and disposable Windows 10/11 VMs.",
+    "meaning": "The public beta.10 prerelease and its seven assets are available; five local artifact/metadata files match GitHub asset digests, and its Tauri updater signature verifies with the current beta.11 public key. Authenticated repository-admin inspection confirmed main protection, Topics and security settings. This session created the reviewed rust-release Environment, deployment policies and v2.* tag update/deletion ruleset, then uploaded the original updater key after an isolated proof of ownership. Authenticode PFX/password/publisher pin are still missing. Authenticated release listing currently contains five prereleases and no beta.11 tag, draft or public Release. PR #22 is merged and the Rust Windows prerelease workflow is active and visible on main; the exact candidate and main trees match, and all 21 check runs on the merge commit succeeded. Real install/upgrade acceptance still requires signed beta.11 assets and disposable Windows 10/11 VMs.",
     "sources": [
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases",
       "https://api.github.com/repos/WJX-WQ/engineering-workbench/releases/tags/v2.0.0-beta.10",
